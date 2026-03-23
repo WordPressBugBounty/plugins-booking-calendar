@@ -4,7 +4,7 @@ Donate link: https://wpdevart.com/wordpress-booking-calendar-plugin/
 Tags: Booking, booking system, appointment booking, Booking calendar, reservation calendar
 Requires at least: 3.4.0
 Tested up to: 6.9
-Stable tag: 3.2.35
+Stable tag: 3.2.36
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -1214,6 +1214,10 @@ Yes dear users, you need to pay only one time for our pro version.
 * admin UI changes.
 
 = 3.2.35 =
+
+* security improved.
+
+= 3.2.36 =
 
 * security improved.
 

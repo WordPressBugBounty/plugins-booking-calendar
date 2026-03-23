@@ -59,6 +59,18 @@ class wpdevart_Main {
 		require_once(WPDEVART_PLUGIN_DIR . "/admin/models/Extras.php");
 	}
 
+	/**
+	 * Generate a per-reservation HMAC token to prevent IDOR attacks.
+	 * The token is tied to a specific reservation ID and uses wp_salt('auth')
+	 * which is a server-side secret attackers cannot access.
+	 *
+	 * @param int $res_id The reservation ID.
+	 * @return string HMAC-SHA256 token.
+	 */
+	public static function generate_reservation_token( $res_id ) {
+		return hash_hmac( 'sha256', 'wpdevart_res_' . intval( $res_id ), wp_salt( 'auth' ) );
+	}
+
     /*############  Main booking function ################*/
 	
 	public function main_booking_calendar($id, $res_id = 0, $date='', $ajax = false, $selected = array(),$data = array(),$submit = "",$hours = array()){
@@ -74,8 +86,10 @@ class wpdevart_Main {
 		$res = $this->reservation_model->get_reservation_row($res_id);
 		$cal_name = $this->calendar_model->get_calendar_rows($id);
 		if(isset($_POST["payment_type_".$this->booking_id])) { 
-		    $this->update_reservation($_POST,$this->booking_id);
-            if($_POST["payment_type_".$this->booking_id] == "pay_in_cash"){ 
+		    $update_result = $this->update_reservation($_POST,$this->booking_id);
+			if ( $update_result === false ) {
+				// Token verification failed — do not proceed with payment flow
+			} elseif($_POST["payment_type_".$this->booking_id] == "pay_in_cash"){ 
 			
 				wpdevart_bc_Library::wpdevart_redirect(esc_url($this->theme_option["redirect_url_successful"]));
 				
@@ -314,7 +328,10 @@ class wpdevart_Main {
 				}
 				$booking_calendar .= '<div class="wpdevart_order_wrap"></div>';
 				$booking_calendar .= '<div class="wpdevart_order_content" id="wpdevart_booking_form_'.$submit.'"></div>';
-				$booking_calendar .= '<input type="hidden" name="resid_'.$submit.'" value="'.(isset($form_data)? $form_data['id'] : "").'">
+				$_resid_val = isset($form_data) ? intval($form_data['id']) : '';
+				$_res_token = isset($form_data) ? self::generate_reservation_token($form_data['id']) : '';
+				$booking_calendar .= '<input type="hidden" name="resid_'.$submit.'" value="'.$_resid_val.'">
+									  <input type="hidden" name="res_token_'.$submit.'" value="'.esc_attr($_res_token).'">
 									  <input type="hidden" name="payment_type_'.$submit.'" value="">
 									  <input type="hidden" name="view" id="add" value="add">';
 				$booking_calendar .= '</form></div>';
@@ -547,6 +564,19 @@ class wpdevart_Main {
 	
 	private function update_reservation($data,$submit){
 		global $wpdb;
+
+		// --- SECURITY FIX: Verify per-reservation HMAC token (prevents IDOR) ---
+		$resid = intval( wpdevart_bc_Library::getData($data, 'resid_'.$submit, 'text', '') );
+		$submitted_token = isset($data['res_token_'.$submit])
+			? sanitize_text_field($data['res_token_'.$submit])
+			: '';
+		$expected_token = self::generate_reservation_token( $resid );
+
+		if ( empty($resid) || empty($submitted_token) || ! hash_equals($expected_token, $submitted_token) ) {
+			return false; // Invalid or missing token — block the update
+		}
+		// --- END SECURITY FIX ---
+
 		$save = false;
 		$billing_form = array();
 		$shipping_form = array();
@@ -562,7 +592,6 @@ class wpdevart_Main {
 		$shipping_form = json_encode($shipping_form);
 		
 		$payment_type = wpdevart_bc_Library::getData($data, 'payment_type_'.$submit, 'text', '');
-		$resid = wpdevart_bc_Library::getData($data, 'resid_'.$submit, 'text', '');
 		
 		$save_in_db = $wpdb->update($wpdb->prefix . 'wpdevart_reservations', array(
 		    'address_billing' => $billing_form,         
