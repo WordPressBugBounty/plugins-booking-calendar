@@ -1,4 +1,5 @@
 <?php
+/* phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- queries on this plugin's own custom tables; there is no WordPress API for them. */
 class wpdevart_bc_ModelReservations {
 	private $user_id = 1;
 	private $user_role = "";
@@ -18,17 +19,26 @@ class wpdevart_bc_ModelReservations {
 	/*############  Reservations rows function ################*/
 
 	public function get_reservations_rows($id, $type = "OBJECT") {
-		if (isset($_POST['apply_filter']) && (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce($_POST['_wpdevart_bc_nonce'], 'action_item'))) {
-			die('Sorry, your nonce did not verify.');
+		if (isset($_POST['apply_filter'])) {
+			if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['_wpdevart_bc_nonce'])), 'action_item')) {
+				die('Sorry, your nonce did not verify.');
+			}
 		}
 		global $wpdb;
 		$id = (int) $id;
 		$calendar_id = (int) wpdevart_bc_Library::get_value("calendar_id", 0);
 		$where = array();
-		$limit = (isset($_POST['wpdevart_page']) && $_POST['wpdevart_page']) ? (((int) $_POST['wpdevart_page'] - 1) * 20) : 0;
-		$reserv_order_by = ((isset($_POST['order_by']) && $_POST['order_by'] != "") ? sanitize_sql_orderby($_POST['order_by']) :  'id');
+		$limit = (isset($_POST['wpdevart_page']) && (int) $_POST['wpdevart_page']) ? (((int) $_POST['wpdevart_page'] - 1) * 20) : 0;
+		$reserv_order_by = ((isset($_POST['order_by']) && $_POST['order_by'] != "") ? sanitize_key(wp_unslash($_POST['order_by'])) :  'id');
+		if (! in_array($reserv_order_by, array('id', 'calendar_id', 'single_day', 'check_in', 'check_out', 'start_hour', 'end_hour', 'currency', 'count_item', 'price', 'total_price', 'extras', 'extras_price', 'form', 'address_billing', 'address_shipping', 'email', 'name', 'status', 'payment_method', 'payment_status', 'date_created', 'is_new', 'sale_percent', 'sale_type', 'lang'), true)) {
+			$reserv_order_by = 'id';
+		}
 		$reserv_order = ((isset($_POST['asc_desc']) && $_POST['asc_desc'] == 'asc') ? 'asc' : 'desc');
 		$reserv_order_by = ' ORDER BY `' . $reserv_order_by . '` ' . $reserv_order;
+		$reserv_status = (isset($_POST['reserv_status']) && is_array($_POST['reserv_status'])) ? array_map('sanitize_text_field', wp_unslash($_POST['reserv_status'])) : array();
+		$reserv_period_start = isset($_POST["reserv_period_start"]) ? sanitize_text_field(wp_unslash($_POST["reserv_period_start"])) : '';
+		$reserv_period_end = isset($_POST["reserv_period_end"]) ? sanitize_text_field(wp_unslash($_POST["reserv_period_end"])) : '';
+		$wpdevart_serch = isset($_POST['wpdevart_serch']) ? sanitize_text_field(wp_unslash($_POST['wpdevart_serch'])) : '';
 		if ($calendar_id !== 0)
 			$where[] = ' calendar_id=' . $calendar_id;
 		if ($id != 0) {
@@ -43,51 +53,58 @@ class wpdevart_bc_ModelReservations {
 			$where = "WHERE ";
 		}
 
-		if (isset($_POST['reserv_status']) && count($_POST['reserv_status']) != '') {
-			$reserv_status = implode("','", $_POST['reserv_status']);
-			if ((isset($_POST["reserv_period_start"]) && $_POST["reserv_period_start"] != '') && (isset($_POST["reserv_period_end"]) && $_POST["reserv_period_end"] != '')) {
-				if (isset($_POST['wpdevart_serch']) && $_POST['wpdevart_serch'] != '') {
-					$like = '%' . $wpdb->esc_like($_POST['wpdevart_serch']) . '%';
-					$query = $wpdb->prepare("SELECT " . $wpdb->prefix . "wpdevart_reservations.*, " . $wpdb->prefix . "wpdevart_payments.* FROM " . $wpdb->prefix . "wpdevart_reservations LEFT JOIN " . $wpdb->prefix . "wpdevart_payments ON " . $wpdb->prefix . "wpdevart_reservations.id=" . $wpdb->prefix . "wpdevart_payments.res_id " . $where . " status IN ('%s') AND  (single_day BETWEEN '%s' AND '%s' OR check_in BETWEEN '%s' AND '%s') AND form LIKE %s " . $reserv_order_by . " LIMIT " . $limit . ",20", $reserv_status, $_POST["reserv_period_start"], $_POST["reserv_period_end"], $_POST["reserv_period_start"], $_POST["reserv_period_end"], $like);
+		if (count($reserv_status) != 0) {
+			if (($reserv_period_start != '') && ($reserv_period_end != '')) {
+				if ($wpdevart_serch != '') {
+					$like = '%' . $wpdb->esc_like($wpdevart_serch) . '%';
+					$query = $wpdb->prepare("SELECT " . $wpdb->prefix . "wpdevart_reservations.*, " . $wpdb->prefix . "wpdevart_payments.* FROM " . $wpdb->prefix . "wpdevart_reservations LEFT JOIN " . $wpdb->prefix . "wpdevart_payments ON " . $wpdb->prefix . "wpdevart_reservations.id=" . $wpdb->prefix . "wpdevart_payments.res_id " . $where . " status IN (" . implode(',', array_fill(0, count($reserv_status), '%s')) . ") AND  (single_day BETWEEN %s AND %s OR check_in BETWEEN %s AND %s) AND form LIKE %s " . $reserv_order_by . " LIMIT %d,20", array_merge($reserv_status, array($reserv_period_start, $reserv_period_end, $reserv_period_start, $reserv_period_end, $like, $limit))); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $where holds only int-cast ids and $reserv_order_by a whitelisted column name plus asc/desc.
 				} else {
-					$query = $wpdb->prepare("SELECT " . $wpdb->prefix . "wpdevart_reservations.*, " . $wpdb->prefix . "wpdevart_payments.* FROM " . $wpdb->prefix . "wpdevart_reservations LEFT JOIN " . $wpdb->prefix . "wpdevart_payments ON " . $wpdb->prefix . "wpdevart_reservations.id=" . $wpdb->prefix . "wpdevart_payments.res_id " . $where . " status IN ('%s') AND  (single_day BETWEEN '%s' AND '%s' OR check_in BETWEEN '%s' AND '%s') " . $reserv_order_by . " LIMIT " . $limit . ",20", $reserv_status, $_POST["reserv_period_start"], $_POST["reserv_period_end"], $_POST["reserv_period_start"], $_POST["reserv_period_end"]);
+					$query = $wpdb->prepare("SELECT " . $wpdb->prefix . "wpdevart_reservations.*, " . $wpdb->prefix . "wpdevart_payments.* FROM " . $wpdb->prefix . "wpdevart_reservations LEFT JOIN " . $wpdb->prefix . "wpdevart_payments ON " . $wpdb->prefix . "wpdevart_reservations.id=" . $wpdb->prefix . "wpdevart_payments.res_id " . $where . " status IN (" . implode(',', array_fill(0, count($reserv_status), '%s')) . ") AND  (single_day BETWEEN %s AND %s OR check_in BETWEEN %s AND %s) " . $reserv_order_by . " LIMIT %d,20", array_merge($reserv_status, array($reserv_period_start, $reserv_period_end, $reserv_period_start, $reserv_period_end, $limit))); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $where holds only int-cast ids and $reserv_order_by a whitelisted column name plus asc/desc.
 				}
 			} else {
-				if (isset($_POST['wpdevart_serch']) && $_POST['wpdevart_serch'] != '') {
-					$like = '%' . $wpdb->esc_like($_POST['wpdevart_serch']) . '%';
-					$query = $wpdb->prepare("SELECT " . $wpdb->prefix . "wpdevart_reservations.*, " . $wpdb->prefix . "wpdevart_payments.* FROM " . $wpdb->prefix . "wpdevart_reservations LEFT JOIN " . $wpdb->prefix . "wpdevart_payments ON " . $wpdb->prefix . "wpdevart_reservations.id=" . $wpdb->prefix . "wpdevart_payments.res_id " . $where . " status IN ('%s') AND form LIKE %s " . $reserv_order_by . " LIMIT " . $limit . ",20", $reserv_status, $like);
+				if ($wpdevart_serch != '') {
+					$like = '%' . $wpdb->esc_like($wpdevart_serch) . '%';
+					$query = $wpdb->prepare("SELECT " . $wpdb->prefix . "wpdevart_reservations.*, " . $wpdb->prefix . "wpdevart_payments.* FROM " . $wpdb->prefix . "wpdevart_reservations LEFT JOIN " . $wpdb->prefix . "wpdevart_payments ON " . $wpdb->prefix . "wpdevart_reservations.id=" . $wpdb->prefix . "wpdevart_payments.res_id " . $where . " status IN (" . implode(',', array_fill(0, count($reserv_status), '%s')) . ") AND form LIKE %s " . $reserv_order_by . " LIMIT %d,20", array_merge($reserv_status, array($like, $limit))); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $where holds only int-cast ids and $reserv_order_by a whitelisted column name plus asc/desc.
 				} else {
-					$query = $wpdb->prepare("SELECT " . $wpdb->prefix . "wpdevart_reservations.*, " . $wpdb->prefix . "wpdevart_payments.* FROM " . $wpdb->prefix . "wpdevart_reservations LEFT JOIN " . $wpdb->prefix . "wpdevart_payments ON " . $wpdb->prefix . "wpdevart_reservations.id=" . $wpdb->prefix . "wpdevart_payments.res_id " . $where . " status IN ('%s') " . $reserv_order_by . " LIMIT " . $limit . ",20", $reserv_status);
+					$query = $wpdb->prepare("SELECT " . $wpdb->prefix . "wpdevart_reservations.*, " . $wpdb->prefix . "wpdevart_payments.* FROM " . $wpdb->prefix . "wpdevart_reservations LEFT JOIN " . $wpdb->prefix . "wpdevart_payments ON " . $wpdb->prefix . "wpdevart_reservations.id=" . $wpdb->prefix . "wpdevart_payments.res_id " . $where . " status IN (" . implode(',', array_fill(0, count($reserv_status), '%s')) . ") " . $reserv_order_by . " LIMIT %d,20", array_merge($reserv_status, array($limit))); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $where holds only int-cast ids and $reserv_order_by a whitelisted column name plus asc/desc.
 				}
 			}
 		} else {
-			if ((isset($_POST["reserv_period_start"]) && $_POST["reserv_period_start"] != '') && (isset($_POST["reserv_period_end"]) && $_POST["reserv_period_end"] != '')) {
-				if (isset($_POST['wpdevart_serch']) && $_POST['wpdevart_serch'] != '') {
-					$like = '%' . $wpdb->esc_like($_POST['wpdevart_serch']) . '%';
-					$query = $wpdb->prepare("SELECT " . $wpdb->prefix . "wpdevart_reservations.*, " . $wpdb->prefix . "wpdevart_payments.* FROM " . $wpdb->prefix . "wpdevart_reservations LEFT JOIN " . $wpdb->prefix . "wpdevart_payments ON " . $wpdb->prefix . "wpdevart_reservations.id=" . $wpdb->prefix . "wpdevart_payments.res_id " . $where . " (single_day BETWEEN '%s' AND '%s' OR check_in BETWEEN '%s' AND '%s') AND form LIKE %s " . $reserv_order_by . " LIMIT " . $limit . ",20",  $_POST["reserv_period_start"], $_POST["reserv_period_end"], $_POST["reserv_period_start"], $_POST["reserv_period_end"], $like);
+			if (($reserv_period_start != '') && ($reserv_period_end != '')) {
+				if ($wpdevart_serch != '') {
+					$like = '%' . $wpdb->esc_like($wpdevart_serch) . '%';
+					$query = $wpdb->prepare("SELECT " . $wpdb->prefix . "wpdevart_reservations.*, " . $wpdb->prefix . "wpdevart_payments.* FROM " . $wpdb->prefix . "wpdevart_reservations LEFT JOIN " . $wpdb->prefix . "wpdevart_payments ON " . $wpdb->prefix . "wpdevart_reservations.id=" . $wpdb->prefix . "wpdevart_payments.res_id " . $where . " (single_day BETWEEN %s AND %s OR check_in BETWEEN %s AND %s) AND form LIKE %s " . $reserv_order_by . " LIMIT %d,20",  $reserv_period_start, $reserv_period_end, $reserv_period_start, $reserv_period_end, $like, $limit); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $where holds only int-cast ids and $reserv_order_by a whitelisted column name plus asc/desc.
 				} else {
-					$query = $wpdb->prepare("SELECT " . $wpdb->prefix . "wpdevart_reservations.*, " . $wpdb->prefix . "wpdevart_payments.* FROM " . $wpdb->prefix . "wpdevart_reservations LEFT JOIN " . $wpdb->prefix . "wpdevart_payments ON " . $wpdb->prefix . "wpdevart_reservations.id=" . $wpdb->prefix . "wpdevart_payments.res_id " . $where . " (single_day BETWEEN '%s' AND '%s' OR check_in BETWEEN '%s' AND '%s') " . $reserv_order_by . " LIMIT " . $limit . ",20",  $_POST["reserv_period_start"], $_POST["reserv_period_end"], $_POST["reserv_period_start"], $_POST["reserv_period_end"]);
+					$query = $wpdb->prepare("SELECT " . $wpdb->prefix . "wpdevart_reservations.*, " . $wpdb->prefix . "wpdevart_payments.* FROM " . $wpdb->prefix . "wpdevart_reservations LEFT JOIN " . $wpdb->prefix . "wpdevart_payments ON " . $wpdb->prefix . "wpdevart_reservations.id=" . $wpdb->prefix . "wpdevart_payments.res_id " . $where . " (single_day BETWEEN %s AND %s OR check_in BETWEEN %s AND %s) " . $reserv_order_by . " LIMIT %d,20",  $reserv_period_start, $reserv_period_end, $reserv_period_start, $reserv_period_end, $limit); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $where holds only int-cast ids and $reserv_order_by a whitelisted column name plus asc/desc.
 				}
 			} else {
-				if (isset($_POST['wpdevart_serch']) && $_POST['wpdevart_serch'] != '') {
-					$like = '%' . $wpdb->esc_like($_POST['wpdevart_serch']) . '%';
-					$query = $wpdb->prepare("SELECT " . $wpdb->prefix . "wpdevart_reservations.*, " . $wpdb->prefix . "wpdevart_payments.* FROM " . $wpdb->prefix . "wpdevart_reservations LEFT JOIN " . $wpdb->prefix . "wpdevart_payments ON " . $wpdb->prefix . "wpdevart_reservations.id=" . $wpdb->prefix . "wpdevart_payments.res_id " . $where . " form LIKE %s " . $reserv_order_by . " LIMIT " . $limit . ",20", $like);
+				if ($wpdevart_serch != '') {
+					$like = '%' . $wpdb->esc_like($wpdevart_serch) . '%';
+					$query = $wpdb->prepare("SELECT " . $wpdb->prefix . "wpdevart_reservations.*, " . $wpdb->prefix . "wpdevart_payments.* FROM " . $wpdb->prefix . "wpdevart_reservations LEFT JOIN " . $wpdb->prefix . "wpdevart_payments ON " . $wpdb->prefix . "wpdevart_reservations.id=" . $wpdb->prefix . "wpdevart_payments.res_id " . $where . " form LIKE %s " . $reserv_order_by . " LIMIT %d,20", $like, $limit); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $where holds only int-cast ids and $reserv_order_by a whitelisted column name plus asc/desc.
 				} else {
-					$query = "SELECT " . $wpdb->prefix . "wpdevart_reservations.*, " . $wpdb->prefix . "wpdevart_payments.* FROM " . $wpdb->prefix . "wpdevart_reservations LEFT JOIN " . $wpdb->prefix . "wpdevart_payments ON " . $wpdb->prefix . "wpdevart_reservations.id=" . $wpdb->prefix . "wpdevart_payments.res_id " . $_where . " " . $reserv_order_by . " LIMIT " . $limit . ",20";
+					$query = $wpdb->prepare("SELECT " . $wpdb->prefix . "wpdevart_reservations.*, " . $wpdb->prefix . "wpdevart_payments.* FROM " . $wpdb->prefix . "wpdevart_reservations LEFT JOIN " . $wpdb->prefix . "wpdevart_payments ON " . $wpdb->prefix . "wpdevart_reservations.id=" . $wpdb->prefix . "wpdevart_payments.res_id " . $_where . " " . $reserv_order_by . " LIMIT %d,20", $limit); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $_where holds only int-cast ids and $reserv_order_by a whitelisted column name plus asc/desc.
 				}
 			}
 		}
-		$rows = $wpdb->get_results($query, $type);
+		$rows = $wpdb->get_results($query, $type); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $query is built above with $wpdb->prepare(); its only non-placeholder parts are the int-cast ids in $where and the whitelisted ORDER BY.
 		return $rows;
 	}
 
 	public function get_reservations_for_export() {
 		global $wpdb;
 		$select_columns = 'id, calendar_id, single_day, check_in, check_out, start_hour, end_hour, count_item, price, total_price, extras_price, status, payment_method, payment_status, date_created,form, extras';
-		$reserv_order_by = ((isset($_REQUEST['order_by']) && $_REQUEST['order_by'] != "") ? sanitize_sql_orderby($_REQUEST['order_by']) :  'id');
-		$reserv_order = ((isset($_REQUEST['asc_desc']) && $_REQUEST['asc_desc'] == 'asc') ? 'asc' : 'desc');
+		$reserv_order_by = ((isset($_REQUEST['order_by']) && $_REQUEST['order_by'] != "") ? sanitize_key(wp_unslash($_REQUEST['order_by'])) :  'id'); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only export filter, changes nothing: the AJAX entry wpdevart_export() (booking_calendar.php) checks the nonce with check_ajax_referer() and the capability first; the only other route, task=export_as_csv on the capability-restricted Reservations admin page, also only reads.
+		if (! in_array($reserv_order_by, array('id', 'calendar_id', 'single_day', 'check_in', 'check_out', 'start_hour', 'end_hour', 'currency', 'count_item', 'price', 'total_price', 'extras', 'extras_price', 'form', 'address_billing', 'address_shipping', 'email', 'name', 'status', 'payment_method', 'payment_status', 'date_created', 'is_new', 'sale_percent', 'sale_type', 'lang'), true)) {
+			$reserv_order_by = 'id';
+		}
+		$reserv_order = ((isset($_REQUEST['asc_desc']) && $_REQUEST['asc_desc'] == 'asc') ? 'asc' : 'desc'); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only export filter, changes nothing; nonce and capability are checked in wpdevart_export() (AJAX entry), and the admin-page route task=export_as_csv is capability-restricted.
 		$reserv_order_by = ' ORDER BY `' . $reserv_order_by . '` ' . $reserv_order;
-		$limit = (isset($_REQUEST['wpdevart_page']) && $_REQUEST['wpdevart_page'] && $_REQUEST['all_pages'] == 0) ? " LIMIT " . (((int) $_REQUEST['wpdevart_page'] - 1) * 20) . ',20' : '';
+		$wpdevart_page = isset($_REQUEST['wpdevart_page']) ? sanitize_text_field(wp_unslash($_REQUEST['wpdevart_page'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only export filter, changes nothing; nonce and capability are checked in wpdevart_export() (AJAX entry), and the admin-page route task=export_as_csv is capability-restricted.
+		$all_pages = isset($_REQUEST['all_pages']) ? sanitize_text_field(wp_unslash($_REQUEST['all_pages'])) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only export filter, changes nothing; nonce and capability are checked in wpdevart_export() (AJAX entry), and the admin-page route task=export_as_csv is capability-restricted.
+		$limit = ($wpdevart_page && $all_pages == 0) ? " LIMIT " . (((int) $wpdevart_page - 1) * 20) . ',20' : '';
+		$reserv_period_start = isset($_REQUEST["reserv_period_start"]) ? sanitize_text_field(wp_unslash($_REQUEST["reserv_period_start"])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only export filter, changes nothing; nonce and capability are checked in wpdevart_export() (AJAX entry), and the admin-page route task=export_as_csv is capability-restricted.
+		$reserv_period_end = isset($_REQUEST["reserv_period_end"]) ? sanitize_text_field(wp_unslash($_REQUEST["reserv_period_end"])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only export filter, changes nothing; nonce and capability are checked in wpdevart_export() (AJAX entry), and the admin-page route task=export_as_csv is capability-restricted.
+		$wpdevart_serch = isset($_REQUEST['wpdevart_serch']) ? sanitize_text_field(wp_unslash($_REQUEST['wpdevart_serch'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only export filter, changes nothing; nonce and capability are checked in wpdevart_export() (AJAX entry), and the admin-page route task=export_as_csv is capability-restricted.
 		$calendar_id = (int) wpdevart_bc_Library::get_value("calendar_id", 0);
 		if ($calendar_id !== 0) {
 			$_where = 'WHERE calendar_id=' . $calendar_id;
@@ -96,37 +113,36 @@ class wpdevart_bc_ModelReservations {
 			$_where = '';
 			$where = '';
 		}
-		if (isset($_REQUEST['reserv_status']) && $_REQUEST['reserv_status'] != "") {
-			$reserv_status = json_decode(stripslashes($_REQUEST['reserv_status']), true);
-			if (count($reserv_status)) {
-				$reserv_status = implode("','", $reserv_status);
-				if ((isset($_REQUEST["reserv_period_start"]) && ($_REQUEST["reserv_period_start"] != '')) && (isset($_REQUEST["reserv_period_end"]) && ($_REQUEST["reserv_period_end"] != ''))) {
-					if (isset($_REQUEST['wpdevart_serch']) && ($_REQUEST['wpdevart_serch'] != '')) {
-						$like = '%' . $wpdb->esc_like($_REQUEST['wpdevart_serch']) . '%';
-						$query = $wpdb->prepare("SELECT " . $select_columns . "  FROM " . $wpdb->prefix . "wpdevart_reservations " . $where . " status IN ('%s') AND  (single_day BETWEEN '%s' AND '%s' OR check_in BETWEEN '%s' AND '%s') AND form LIKE %s " . $reserv_order_by . $limit, $reserv_status, $_REQUEST["reserv_period_start"], $_REQUEST["reserv_period_end"], $_REQUEST["reserv_period_start"], $_REQUEST["reserv_period_end"], $like);
+		if (isset($_REQUEST['reserv_status']) && $_REQUEST['reserv_status'] != "") { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only export filter, changes nothing; nonce and capability are checked in wpdevart_export() (AJAX entry), and the admin-page route task=export_as_csv is capability-restricted.
+			$reserv_status = json_decode(sanitize_text_field(wp_unslash($_REQUEST['reserv_status'])), true); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only export filter, changes nothing; nonce and capability are checked in wpdevart_export() (AJAX entry), and the admin-page route task=export_as_csv is capability-restricted.
+			if (is_array($reserv_status) && count($reserv_status)) {
+				if (($reserv_period_start != '') && ($reserv_period_end != '')) {
+					if ($wpdevart_serch != '') {
+						$like = '%' . $wpdb->esc_like($wpdevart_serch) . '%';
+						$query = $wpdb->prepare("SELECT " . $select_columns . "  FROM " . $wpdb->prefix . "wpdevart_reservations " . $where . " status IN (" . implode(',', array_fill(0, count($reserv_status), '%s')) . ") AND  (single_day BETWEEN %s AND %s OR check_in BETWEEN %s AND %s) AND form LIKE %s " . $reserv_order_by . $limit, array_merge($reserv_status, array($reserv_period_start, $reserv_period_end, $reserv_period_start, $reserv_period_end, $like))); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- fixed column list; $where holds only the int-cast calendar id, $reserv_order_by a whitelisted column name plus asc/desc, $limit only integers.
 					} else {
-						$query = $wpdb->prepare("SELECT " . $select_columns . "  FROM " . $wpdb->prefix . "wpdevart_reservations " . $where . " status IN ('%s') AND  (single_day BETWEEN '%s' AND '%s' OR check_in BETWEEN '%s' AND '%s') " . $reserv_order_by . $limit, $reserv_status, $_REQUEST["reserv_period_start"], $_REQUEST["reserv_period_end"], $_REQUEST["reserv_period_start"], $_REQUEST["reserv_period_end"]);
+						$query = $wpdb->prepare("SELECT " . $select_columns . "  FROM " . $wpdb->prefix . "wpdevart_reservations " . $where . " status IN (" . implode(',', array_fill(0, count($reserv_status), '%s')) . ") AND  (single_day BETWEEN %s AND %s OR check_in BETWEEN %s AND %s) " . $reserv_order_by . $limit, array_merge($reserv_status, array($reserv_period_start, $reserv_period_end, $reserv_period_start, $reserv_period_end))); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- fixed column list; $where holds only the int-cast calendar id, $reserv_order_by a whitelisted column name plus asc/desc, $limit only integers.
 					}
 				} else {
-					if (isset($_REQUEST['wpdevart_serch']) && ($_REQUEST['wpdevart_serch'] != '')) {
-						$like = '%' . $wpdb->esc_like($_REQUEST['wpdevart_serch']) . '%';
-						$query = $wpdb->prepare("SELECT " . $select_columns . "  FROM " . $wpdb->prefix . "wpdevart_reservations " . $where . " status IN ('%s') AND form LIKE %s " . $reserv_order_by . $limit, $reserv_status, $like);
+					if ($wpdevart_serch != '') {
+						$like = '%' . $wpdb->esc_like($wpdevart_serch) . '%';
+						$query = $wpdb->prepare("SELECT " . $select_columns . "  FROM " . $wpdb->prefix . "wpdevart_reservations " . $where . " status IN (" . implode(',', array_fill(0, count($reserv_status), '%s')) . ") AND form LIKE %s " . $reserv_order_by . $limit, array_merge($reserv_status, array($like))); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- fixed column list; $where holds only the int-cast calendar id, $reserv_order_by a whitelisted column name plus asc/desc, $limit only integers.
 					} else {
-						$query = $wpdb->prepare("SELECT " . $select_columns . "  FROM " . $wpdb->prefix . "wpdevart_reservations " . $where . " status IN ('%s') " . $reserv_order_by . $limit, $reserv_status);
+						$query = $wpdb->prepare("SELECT " . $select_columns . "  FROM " . $wpdb->prefix . "wpdevart_reservations " . $where . " status IN (" . implode(',', array_fill(0, count($reserv_status), '%s')) . ") " . $reserv_order_by . $limit, $reserv_status); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- fixed column list; $where holds only the int-cast calendar id, $reserv_order_by a whitelisted column name plus asc/desc, $limit only integers.
 					}
 				}
 			} else {
-				if ((isset($_REQUEST["reserv_period_start"]) && ($_REQUEST["reserv_period_start"] != '')) && (isset($_REQUEST["reserv_period_end"]) && ($_REQUEST["reserv_period_end"] != ''))) {
-					if (isset($_REQUEST['wpdevart_serch']) && ($_REQUEST['wpdevart_serch'] != '')) {
-						$like = '%' . $wpdb->esc_like($_REQUEST['wpdevart_serch']) . '%';
-						$query = $wpdb->prepare("SELECT " . $select_columns . "  FROM " . $wpdb->prefix . "wpdevart_reservations " . $where . " (single_day BETWEEN '%s' AND '%s' OR check_in BETWEEN '%s' AND '%s') AND form LIKE %s " . $reserv_order_by . $limit, $_REQUEST["reserv_period_start"], $_REQUEST["reserv_period_end"], $_REQUEST["reserv_period_start"], $_REQUEST["reserv_period_end"], $like);
+				if (($reserv_period_start != '') && ($reserv_period_end != '')) {
+					if ($wpdevart_serch != '') {
+						$like = '%' . $wpdb->esc_like($wpdevart_serch) . '%';
+						$query = $wpdb->prepare("SELECT " . $select_columns . "  FROM " . $wpdb->prefix . "wpdevart_reservations " . $where . " (single_day BETWEEN %s AND %s OR check_in BETWEEN %s AND %s) AND form LIKE %s " . $reserv_order_by . $limit, $reserv_period_start, $reserv_period_end, $reserv_period_start, $reserv_period_end, $like); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- fixed column list; $where holds only the int-cast calendar id, $reserv_order_by a whitelisted column name plus asc/desc, $limit only integers.
 					} else {
-						$query = $wpdb->prepare("SELECT " . $select_columns . "  FROM " . $wpdb->prefix . "wpdevart_reservations " . $where . " (single_day BETWEEN '%s' AND '%s' OR check_in BETWEEN '%s' AND '%s') " . $reserv_order_by . $limit,  $_REQUEST["reserv_period_start"], $_REQUEST["reserv_period_end"], $_REQUEST["reserv_period_start"], $_REQUEST["reserv_period_end"]);
+						$query = $wpdb->prepare("SELECT " . $select_columns . "  FROM " . $wpdb->prefix . "wpdevart_reservations " . $where . " (single_day BETWEEN %s AND %s OR check_in BETWEEN %s AND %s) " . $reserv_order_by . $limit,  $reserv_period_start, $reserv_period_end, $reserv_period_start, $reserv_period_end); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- fixed column list; $where holds only the int-cast calendar id, $reserv_order_by a whitelisted column name plus asc/desc, $limit only integers.
 					}
 				} else {
-					if (isset($_REQUEST['wpdevart_serch']) && ($_REQUEST['wpdevart_serch'] != '')) {
-						$like = '%' . $wpdb->esc_like($_POST['wpdevart_serch']) . '%';
-						$query = $wpdb->prepare("SELECT " . $select_columns . "  FROM " . $wpdb->prefix . "wpdevart_reservations " . $where . " form LIKE %s " . $reserv_order_by . $limit,  $like);
+					if ($wpdevart_serch != '') {
+						$like = '%' . $wpdb->esc_like($wpdevart_serch) . '%';
+						$query = $wpdb->prepare("SELECT " . $select_columns . "  FROM " . $wpdb->prefix . "wpdevart_reservations " . $where . " form LIKE %s " . $reserv_order_by . $limit,  $like); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- fixed column list; $where holds only the int-cast calendar id, $reserv_order_by a whitelisted column name plus asc/desc, $limit only integers.
 					} else {
 						$query = "SELECT " . $select_columns . "  FROM " . $wpdb->prefix . "wpdevart_reservations " . $_where . " " . $reserv_order_by . $limit;
 					}
@@ -134,7 +150,7 @@ class wpdevart_bc_ModelReservations {
 			}
 		}
 
-		$rows = $wpdb->get_results($query, ARRAY_A);
+		$rows = $wpdb->get_results($query, ARRAY_A); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $query is built above with $wpdb->prepare() (or has no user value); its only non-placeholder parts are the fixed column list, the int-cast calendar id, the whitelisted ORDER BY and the integer LIMIT.
 		return $rows;
 	}
 
@@ -144,6 +160,10 @@ class wpdevart_bc_ModelReservations {
 		$id = (int) $id;
 		$calendar_id = (int) wpdevart_bc_Library::get_value("calendar_id", 0);
 		$where = array();
+		$reserv_status = (isset($_POST['reserv_status']) && is_array($_POST['reserv_status'])) ? array_map('sanitize_text_field', wp_unslash($_POST['reserv_status'])) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- read-only list filter (no state change); when the filter form is applied the nonce is verified in get_reservations_rows(), which the view calls before this.
+		$reserv_period_start = isset($_POST["reserv_period_start"]) ? sanitize_text_field(wp_unslash($_POST["reserv_period_start"])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- read-only list filter (no state change); when the filter form is applied the nonce is verified in get_reservations_rows(), which the view calls before this.
+		$reserv_period_end = isset($_POST["reserv_period_end"]) ? sanitize_text_field(wp_unslash($_POST["reserv_period_end"])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- read-only list filter (no state change); when the filter form is applied the nonce is verified in get_reservations_rows(), which the view calls before this.
+		$wpdevart_serch = isset($_POST['wpdevart_serch']) ? sanitize_text_field(wp_unslash($_POST['wpdevart_serch'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- read-only list search (no state change); when the filter form is applied the nonce is verified in get_reservations_rows(), which the view calls before this.
 		if ($calendar_id != 0)
 			$where[] = ' calendar_id=' . $calendar_id;
 		if ($id != 0)
@@ -158,45 +178,44 @@ class wpdevart_bc_ModelReservations {
 			$where = "WHERE ";
 		}
 
-		if (isset($_POST['reserv_status']) && count($_POST['reserv_status']) != 0) {
-			$reserv_status = implode("','", $_POST['reserv_status']);
-			if ((isset($_POST["reserv_period_start"]) && $_POST["reserv_period_start"] != '') && (isset($_POST["reserv_period_end"]) && $_POST["reserv_period_end"] != '')) {
-				if (isset($_POST['wpdevart_serch']) && $_POST['wpdevart_serch'] != '') {
-					$like = '%' . $wpdb->esc_like($_POST['wpdevart_serch']) . '%';
-					$query = $wpdb->prepare("SELECT COUNT(*) FROM " . $wpdb->prefix . "wpdevart_reservations " . $where . "  status IN ('%s') AND  (single_day BETWEEN '%s' AND '%s' OR check_in BETWEEN '%s' AND '%s') AND form LIKE %s", $reserv_status, $_POST["reserv_period_start"], $_POST["reserv_period_end"], $_POST["reserv_period_start"], $_POST["reserv_period_end"], $like);
+		if (count($reserv_status) != 0) {
+			if (($reserv_period_start != '') && ($reserv_period_end != '')) {
+				if ($wpdevart_serch != '') {
+					$like = '%' . $wpdb->esc_like($wpdevart_serch) . '%';
+					$query = $wpdb->prepare("SELECT COUNT(*) FROM " . $wpdb->prefix . "wpdevart_reservations " . $where . "  status IN (" . implode(',', array_fill(0, count($reserv_status), '%s')) . ") AND  (single_day BETWEEN %s AND %s OR check_in BETWEEN %s AND %s) AND form LIKE %s", array_merge($reserv_status, array($reserv_period_start, $reserv_period_end, $reserv_period_start, $reserv_period_end, $like))); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $where holds only int-cast ids.
 				} else {
-					$query = $wpdb->prepare("SELECT COUNT(*) FROM " . $wpdb->prefix . "wpdevart_reservations " . $where . "  status IN ('%s') AND  (single_day BETWEEN '%s' AND '%s' OR check_in BETWEEN '%s' AND '%s')", $reserv_status, $_POST["reserv_period_start"], $_POST["reserv_period_end"], $_POST["reserv_period_start"], $_POST["reserv_period_end"]);
+					$query = $wpdb->prepare("SELECT COUNT(*) FROM " . $wpdb->prefix . "wpdevart_reservations " . $where . "  status IN (" . implode(',', array_fill(0, count($reserv_status), '%s')) . ") AND  (single_day BETWEEN %s AND %s OR check_in BETWEEN %s AND %s)", array_merge($reserv_status, array($reserv_period_start, $reserv_period_end, $reserv_period_start, $reserv_period_end))); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $where holds only int-cast ids.
 				}
 			} else {
-				if (isset($_POST['wpdevart_serch']) && $_POST['wpdevart_serch'] != '') {
-					$like = '%' . $wpdb->esc_like($_POST['wpdevart_serch']) . '%';
-					$query = $wpdb->prepare("SELECT COUNT(*) FROM " . $wpdb->prefix . "wpdevart_reservations " . $where . "  status IN ('%s') AND form LIKE %s", $reserv_status, $like);
+				if ($wpdevart_serch != '') {
+					$like = '%' . $wpdb->esc_like($wpdevart_serch) . '%';
+					$query = $wpdb->prepare("SELECT COUNT(*) FROM " . $wpdb->prefix . "wpdevart_reservations " . $where . "  status IN (" . implode(',', array_fill(0, count($reserv_status), '%s')) . ") AND form LIKE %s", array_merge($reserv_status, array($like))); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $where holds only int-cast ids.
 				} else {
-					$query = $wpdb->prepare("SELECT COUNT(*) FROM " . $wpdb->prefix . "wpdevart_reservations " . $where . "  status IN ('%s')", $reserv_status);
+					$query = $wpdb->prepare("SELECT COUNT(*) FROM " . $wpdb->prefix . "wpdevart_reservations " . $where . "  status IN (" . implode(',', array_fill(0, count($reserv_status), '%s')) . ")", $reserv_status); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $where holds only int-cast ids.
 				}
 			}
 		} else {
-			if ((isset($_POST["reserv_period_start"]) && $_POST["reserv_period_start"] != '') && (isset($_POST["reserv_period_end"]) && $_POST["reserv_period_end"] != '')) {
-				if (isset($_POST['wpdevart_serch']) && $_POST['wpdevart_serch'] != '') {
-					$like = '%' . $wpdb->esc_like($_POST['wpdevart_serch']) . '%';
-					$query = $wpdb->prepare("SELECT COUNT(*) FROM " . $wpdb->prefix . "wpdevart_reservations " . $where . " (single_day BETWEEN '%s' AND '%s' OR check_in BETWEEN '%s' AND '%s') AND form LIKE %s", $_POST["reserv_period_start"], $_POST["reserv_period_end"], $_POST["reserv_period_start"], $_POST["reserv_period_end"], $like);
+			if (($reserv_period_start != '') && ($reserv_period_end != '')) {
+				if ($wpdevart_serch != '') {
+					$like = '%' . $wpdb->esc_like($wpdevart_serch) . '%';
+					$query = $wpdb->prepare("SELECT COUNT(*) FROM " . $wpdb->prefix . "wpdevart_reservations " . $where . " (single_day BETWEEN %s AND %s OR check_in BETWEEN %s AND %s) AND form LIKE %s", $reserv_period_start, $reserv_period_end, $reserv_period_start, $reserv_period_end, $like); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $where holds only int-cast ids.
 				} else {
-					$query = $wpdb->prepare("SELECT COUNT(*) FROM " . $wpdb->prefix . "wpdevart_reservations " . $where . " (single_day BETWEEN '%s' AND '%s' OR check_in BETWEEN '%s' AND '%s')", $_POST["reserv_period_start"], $_POST["reserv_period_end"], $_POST["reserv_period_start"], $_POST["reserv_period_end"]);
+					$query = $wpdb->prepare("SELECT COUNT(*) FROM " . $wpdb->prefix . "wpdevart_reservations " . $where . " (single_day BETWEEN %s AND %s OR check_in BETWEEN %s AND %s)", $reserv_period_start, $reserv_period_end, $reserv_period_start, $reserv_period_end); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $where holds only int-cast ids.
 				}
 			} else {
-				if (isset($_POST['wpdevart_serch']) && $_POST['wpdevart_serch'] != '') {
-					$like = '%' . $wpdb->esc_like($_POST['wpdevart_serch']) . '%';
-					$query = $wpdb->prepare("SELECT COUNT(*) FROM " . $wpdb->prefix . "wpdevart_reservations " . $where . " form LIKE %s", $like);
+				if ($wpdevart_serch != '') {
+					$like = '%' . $wpdb->esc_like($wpdevart_serch) . '%';
+					$query = $wpdb->prepare("SELECT COUNT(*) FROM " . $wpdb->prefix . "wpdevart_reservations " . $where . " form LIKE %s", $like); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $where holds only int-cast ids.
 				} else {
 					$query = "SELECT COUNT(*) FROM " . $wpdb->prefix . "wpdevart_reservations " . $_where;
 				}
 			}
 		}
 
-		$total = $wpdb->get_var($query);
+		$total = $wpdb->get_var($query); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $query is built above with $wpdb->prepare() (or has no user value); its only non-placeholder part is $where/$_where with int-cast ids.
 		$items_nav['total'] = $total;
-		if (isset($_POST['wpdevart_page']) && $_POST['wpdevart_page']) {
-			$limit = ((int)$_POST['wpdevart_page'] - 1) * 20;
+		if (isset($_POST['wpdevart_page']) && (int) $_POST['wpdevart_page']) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- read-only paging of the admin list; no state change.
+			$limit = ((int)$_POST['wpdevart_page'] - 1) * 20; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- read-only paging of the admin list; no state change.
 		} else {
 			$limit = 0;
 		}
@@ -217,11 +236,11 @@ class wpdevart_bc_ModelReservations {
 				$cal_id = $id;
 			}
 			if ($extra_form_id == 0) {
-				$form_id = $wpdb->get_var($wpdb->prepare('SELECT form_id FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id="%d"', $cal_id));
+				$form_id = $wpdb->get_var($wpdb->prepare('SELECT form_id FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id=%d', $cal_id));
 			} else {
 				$form_id = $extra_form_id;
 			}
-			$form_info = $wpdb->get_var($wpdb->prepare('SELECT data FROM ' . $wpdb->prefix . 'wpdevart_forms WHERE id="%d"', $form_id));
+			$form_info = $wpdb->get_var($wpdb->prepare('SELECT data FROM ' . $wpdb->prefix . 'wpdevart_forms WHERE id=%d', $form_id));
 			if ($form_info) {
 				$form_info = json_decode($form_info, true);
 				if (isset($form_info['apply']) || isset($form_info['save'])) {
@@ -337,8 +356,8 @@ class wpdevart_bc_ModelReservations {
 			} else {
 				$cal_id = $id;
 			}
-			$extra_id = $wpdb->get_var($wpdb->prepare('SELECT extra_id FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id="%d"', $cal_id));
-			$extra_info = $wpdb->get_var($wpdb->prepare('SELECT data FROM ' . $wpdb->prefix . 'wpdevart_extras WHERE id="%d"', $extra_id));
+			$extra_id = $wpdb->get_var($wpdb->prepare('SELECT extra_id FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id=%d', $cal_id));
+			$extra_info = $wpdb->get_var($wpdb->prepare('SELECT data FROM ' . $wpdb->prefix . 'wpdevart_extras WHERE id=%d', $extra_id));
 			$extra_info = $extra_info?json_decode($extra_info, true):array();
 			if (isset($extra_info['apply']) || isset($extra_info['save'])) {
 				array_shift($extra_info);
@@ -364,7 +383,7 @@ class wpdevart_bc_ModelReservations {
 	public function get_calendar_rows() {
 		global $wpdb;
 		if ($this->user_role != "administrator" && !$this->permission) {
-			$row = $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE user_id="%d"', $this->user_id), ARRAY_A);
+			$row = $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE user_id=%d', $this->user_id), ARRAY_A);
 		} else {
 			$row = $wpdb->get_results('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_calendars', ARRAY_A);
 		}
@@ -373,7 +392,7 @@ class wpdevart_bc_ModelReservations {
 
 	public function get_reservation_row($id) {
 		global $wpdb;
-		$row = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_reservations WHERE id="%d"', $id), ARRAY_A);
+		$row = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_reservations WHERE id=%d', $id), ARRAY_A);
 
 		return $row;
 	}
@@ -382,7 +401,7 @@ class wpdevart_bc_ModelReservations {
 		global $wpdb;
 		$today = self::get_now();
 		if ($id != 0) {
-			$ress = $wpdb->get_results($wpdb->prepare('SELECT id,date_created FROM ' . $wpdb->prefix . 'wpdevart_reservations  WHERE calendar_id="%d" AND is_new=1', $id), ARRAY_A);
+			$ress = $wpdb->get_results($wpdb->prepare('SELECT id,date_created FROM ' . $wpdb->prefix . 'wpdevart_reservations  WHERE calendar_id=%d AND is_new=1', $id), ARRAY_A);
 			foreach ($ress as $res) {
 				$date_diff = abs($this->get_date_diff($res["date_created"], $today));
 				if ($date_diff > $days_for_new) {
@@ -412,7 +431,7 @@ class wpdevart_bc_ModelReservations {
 		}
 
 		if ($id != 0) {
-			$count = $wpdb->get_row($wpdb->prepare('SELECT ' . $wpdb->prefix . 'wpdevart_calendars.title,COUNT(' . $wpdb->prefix . 'wpdevart_reservations.id) AS countRes FROM ' . $wpdb->prefix . 'wpdevart_reservations LEFT JOIN ' . $wpdb->prefix . 'wpdevart_calendars ON ' . $wpdb->prefix . 'wpdevart_reservations.calendar_id=' . $wpdb->prefix . 'wpdevart_calendars.id WHERE ' . $wpdb->prefix . 'wpdevart_reservations.is_new=1 AND calendar_id="%d" GROUP BY title', $id), ARRAY_A);
+			$count = $wpdb->get_row($wpdb->prepare('SELECT ' . $wpdb->prefix . 'wpdevart_calendars.title,COUNT(' . $wpdb->prefix . 'wpdevart_reservations.id) AS countRes FROM ' . $wpdb->prefix . 'wpdevart_reservations LEFT JOIN ' . $wpdb->prefix . 'wpdevart_calendars ON ' . $wpdb->prefix . 'wpdevart_reservations.calendar_id=' . $wpdb->prefix . 'wpdevart_calendars.id WHERE ' . $wpdb->prefix . 'wpdevart_reservations.is_new=1 AND calendar_id=%d GROUP BY title', $id), ARRAY_A);
 			$count = array($count);
 		} else {
 			$count = $wpdb->get_results('SELECT ' . $wpdb->prefix . 'wpdevart_calendars.title,COUNT(' . $wpdb->prefix . 'wpdevart_reservations.id) AS countRes FROM ' . $wpdb->prefix . 'wpdevart_reservations LEFT JOIN ' . $wpdb->prefix . 'wpdevart_calendars ON ' . $wpdb->prefix . 'wpdevart_reservations.calendar_id=' . $wpdb->prefix . 'wpdevart_calendars.id WHERE ' . $wpdb->prefix . 'wpdevart_reservations.is_new=1 GROUP BY title', ARRAY_A);
@@ -424,7 +443,7 @@ class wpdevart_bc_ModelReservations {
 	public function get_date_data($unique_id) {
 		global $wpdb;
 		$date_info = "";
-		$row = $wpdb->get_row($wpdb->prepare('SELECT data FROM ' . $wpdb->prefix . 'wpdevart_dates WHERE unique_id="%s"', $unique_id), ARRAY_A);
+		$row = $wpdb->get_row($wpdb->prepare('SELECT data FROM ' . $wpdb->prefix . 'wpdevart_dates WHERE unique_id=%s', $unique_id), ARRAY_A);
 		if (is_array($row) &&  isset($row["data"]))
 			$date_info = $row["data"];
 		return $date_info;
@@ -440,8 +459,8 @@ class wpdevart_bc_ModelReservations {
 		} else {
 			$cal_id = $id;
 		}
-		$theme_id = $wpdb->get_var($wpdb->prepare('SELECT theme_id FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id="%d"', $cal_id));
-		$theme_rows = $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_themes WHERE id="%d"', $theme_id), ARRAY_A);
+		$theme_id = $wpdb->get_var($wpdb->prepare('SELECT theme_id FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id=%d', $cal_id));
+		$theme_rows = $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_themes WHERE id=%d', $theme_id), ARRAY_A);
 		if (isset($theme_rows[0])) {
 			$them_options = json_decode($theme_rows[0]["value"], true);
 		} else {
@@ -459,8 +478,8 @@ class wpdevart_bc_ModelReservations {
 		foreach ($theme_id as $theme) {
 			$a[$theme["id"]] = $theme["theme_id"];
 		}
-		$str = implode(",", $a);
-		$theme_rows = $wpdb->get_results('SELECT id,value FROM ' . $wpdb->prefix . 'wpdevart_themes WHERE id IN (' . $str . ')');
+		$str = implode(",", array_map('intval', $a));
+		$theme_rows = $wpdb->get_results('SELECT id,value FROM ' . $wpdb->prefix . 'wpdevart_themes WHERE id IN (' . $str . ')'); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $str is a comma list of int-cast theme ids (array_map intval above).
 		foreach ($theme_rows as $theme_row) {
 			if (isset($theme_row)) {
 				$result = json_decode($theme_row->value, true);
@@ -482,7 +501,7 @@ class wpdevart_bc_ModelReservations {
 		$cal_id = 0;
 		if (sanitize_text_field($calendar_id) != 0)
 			$cal_id = $calendar_id;
-		$row = $wpdb->get_var($wpdb->prepare('SELECT title FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id="%d"', $cal_id));
+		$row = $wpdb->get_var($wpdb->prepare('SELECT title FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id=%d', $cal_id));
 		return $row;
 	}
 
@@ -494,7 +513,7 @@ class wpdevart_bc_ModelReservations {
 	}
 
 	private static function get_now() {
-		$now = date('Y-m-d H:i:s');
+		$now = gmdate('Y-m-d H:i:s');
 		$tz_string     = get_option('timezone_string');
 		if ($tz_string) {
 			try {

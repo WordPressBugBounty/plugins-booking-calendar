@@ -12,17 +12,17 @@ class wpdevart_bc_ViewThemes {
 		$current_user_info = $current_user_info->roles; 
 		$role = isset($current_user_info[0]) ? $current_user_info[0] : "";
 		$items_nav = $this->model_obj->items_nav();
-		$asc_desc = ((isset($_POST['asc_desc']) && $_POST['asc_desc'] == 'asc') ? 'asc' : 'desc');
-		$res_order_by = (isset($_POST['order_by']) ? sanitize_sql_orderby($_POST['order_by']) :  'id');
+		$asc_desc = ((isset($_POST['asc_desc']) && $_POST['asc_desc'] == 'asc') ? 'asc' : 'desc'); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- display-only sort direction of the capability-restricted Themes admin list; only compared with the literal 'asc', nothing is saved or changed.
+		$res_order_by = (isset($_POST['order_by']) ? sanitize_sql_orderby(wp_unslash($_POST['order_by'])) :  'id'); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- display-only sort column of the capability-restricted Themes admin list (the list query whitelists it in the model); nothing is saved or changed.
 		$res_order_class = 'sorted ' . $asc_desc; ?>
 		<div id="wpdevart_themes_container" class="wpdevart-list-container">
 			<div id="action-buttons" class="div-for-clear">
 				<div class="div-for-clear">
 					<span class="admin_logo"></span>
-					<h1><?php _e('Themes','booking-calendar'); ?> </h1>
+					<h1><?php esc_html_e('Themes','booking-calendar'); ?> </h1>
 				</div>
-				<a href="" onclick="wpdevart_set_value('task','add'); wpdevart_form_submit(event, 'themes_form')" class="action-link"><?php _e('Add Theme','booking-calendar'); ?></a>
-				<a href="" onclick="wpdevart_set_value('task','delete_selected'); wpdevart_form_submit(event, 'themes_form')" class="action-link delete-link"><?php _e('Delete','booking-calendar'); ?></a>
+				<a href="" onclick="wpdevart_set_value('task','add'); wpdevart_form_submit(event, 'themes_form')" class="action-link"><?php esc_html_e('Add Theme','booking-calendar'); ?></a>
+				<a href="" onclick="wpdevart_set_value('task','delete_selected'); wpdevart_form_submit(event, 'themes_form')" class="action-link delete-link"><?php esc_html_e('Delete','booking-calendar'); ?></a>
 			</div>
 			<?php if(isset($error_msg) && $error_msg != "") {
 				$class = "error";
@@ -37,14 +37,14 @@ class wpdevart_bc_ViewThemes {
 					<tr>
 						<thead>
 							<th class="check-column"><input type="checkbox" name="check_all" onclick="check_all_checkboxes(this,'check_for_action');"></th>
-							<th class="small-column"><?php _e('ID','booking-calendar'); ?></th>
-							<th><?php _e('Title','booking-calendar'); ?></th>
+							<th class="small-column"><?php esc_html_e('ID','booking-calendar'); ?></th>
+							<th><?php esc_html_e('Title','booking-calendar'); ?></th>
 							<?php if($role == "administrator"){ ?>
-								<th><?php _e('User','booking-calendar'); ?></th>
+								<th><?php esc_html_e('User','booking-calendar'); ?></th>
 							<?php } ?>	
-							<th class="action-column action-column-duplicate"><?php _e('Duplicate','booking-calendar'); ?></th>
-							<th class="action-column"><?php _e('Edit','booking-calendar'); ?></th>
-							<th class="action-column"><?php _e('Delete','booking-calendar'); ?></th>
+							<th class="action-column action-column-duplicate"><?php esc_html_e('Duplicate','booking-calendar'); ?></th>
+							<th class="action-column"><?php esc_html_e('Edit','booking-calendar'); ?></th>
+							<th class="action-column"><?php esc_html_e('Delete','booking-calendar'); ?></th>
 						</thead>
 					<tr>
 					<?php
@@ -58,9 +58,9 @@ class wpdevart_bc_ViewThemes {
 									 $user_info = get_userdata( $user ); ?>
 									<td><a href="<?php echo esc_url(get_edit_user_link( $user )); ?>"><?php echo ($user_info)? esc_html($user_info->user_login) : ""; ?></a></td>
 								<?php } ?>	
-								<td><a href="<?php echo esc_url(add_query_arg(array( 'page' => 'wpdevart-themes', 'task' => 'duplicate', 'id' => intval($row->id), '_wpdevart_bc_nonce' => wp_create_nonce( 'duplicate_item' ) ), admin_url('admin.php'))); ?>"><?php _e('Duplicate','booking-calendar'); ?></a></td>
-								<td><a href="<?php echo esc_url(add_query_arg(array( 'page' => 'wpdevart-themes', 'task' => 'edit', 'id' => intval($row->id) ), admin_url('admin.php'))); ?>"><?php _e('Edit','booking-calendar'); ?></a></td>
-								<td><a href="" onclick="wpdevart_set_value('task','delete'); wpdevart_set_value('cur_id','<?php echo intval($row->id); ?>'); wpdevart_form_submit(event, 'themes_form')" ><?php _e('Delete','booking-calendar'); ?></a></td>
+								<td><a href="<?php echo esc_url(add_query_arg(array( 'page' => 'wpdevart-themes', 'task' => 'duplicate', 'id' => intval($row->id), '_wpdevart_bc_nonce' => wp_create_nonce( 'duplicate_item' ) ), admin_url('admin.php'))); ?>"><?php esc_html_e('Duplicate','booking-calendar'); ?></a></td>
+								<td><a href="<?php echo esc_url(add_query_arg(array( 'page' => 'wpdevart-themes', 'task' => 'edit', 'id' => intval($row->id) ), admin_url('admin.php'))); ?>"><?php esc_html_e('Edit','booking-calendar'); ?></a></td>
+								<td><a href="" onclick="wpdevart_set_value('task','delete'); wpdevart_set_value('cur_id','<?php echo intval($row->id); ?>'); wpdevart_form_submit(event, 'themes_form')" ><?php esc_html_e('Delete','booking-calendar'); ?></a></td>
 							</tr>
 					<?php	}
 					?>
@@ -87,10 +87,10 @@ class wpdevart_bc_ViewThemes {
 							'title' => __('Date format','booking-calendar'),
 							'description' =>__('Select date format for emails and the reservation table','booking-calendar'),
 							'valid_options' => array(
-							  'F j, Y' => date('F j, Y'),
-							  'd.m.Y' => date('d.m.Y'),
-							  'd-m-Y' => date('d-m-Y'),
-							  'm/d/Y' => date('m/d/Y')
+							  'F j, Y' => gmdate('F j, Y'),
+							  'd.m.Y' => gmdate('d.m.Y'),
+							  'd-m-Y' => gmdate('d-m-Y'),
+							  'm/d/Y' => gmdate('m/d/Y')
 							),
 							'type' => 'select',
 							'default' => ''
@@ -169,7 +169,7 @@ class wpdevart_bc_ViewThemes {
 						'month_select' => array(
 							'id'   => 'month_select',
 							'title' =>__('Change month with select','booking-calendar'),
-							'description' => __('','booking-calendar' ),
+							'description' => '',
 							'type' => 'checkbox',
 							'default' => ''
 						),	
@@ -232,7 +232,7 @@ class wpdevart_bc_ViewThemes {
 						'sale_conditions' => array(
 							'id'   => 'sale_conditions',
 							'title' => __('Discount depending on the days','booking-calendar' ),
-							'description' => __('','booking-calendar' ),
+							'description' => '',
 							'type' => 'conditions',
 							'day' => true,
 							'pro' => 'extended',
@@ -271,7 +271,7 @@ class wpdevart_bc_ViewThemes {
 						'enable_night_count' => array(
 							'id'   => 'enable_night_count',
 							'title' => __('Enable number of night','booking-calendar'),
-							'description' => __('','booking-calendar'),
+							'description' => '',
 							'type' => 'checkbox',
 							'default' => ''
 						),
@@ -584,7 +584,7 @@ class wpdevart_bc_ViewThemes {
 						'hours_sale_conditions' => array(
 							'id'   => 'hours_sale_conditions',
 							'title' => __('Discount depending on the hours','booking-calendar' ),
-							'description' => __('','booking-calendar' ),
+							'description' => '',
 							'type' => 'conditions',
 							'pro' => 'extended',
 							'default' => ''
@@ -658,7 +658,7 @@ class wpdevart_bc_ViewThemes {
 						'days_for_new' => array(
 							'id'   => 'days_for_new',
 							'title' => __('After how many days mark reservations as read','booking-calendar'),
-							'description' => __('','booking-calendar'),
+							'description' => '',
 							'type' => 'text',
 							'default' => '30'
 						)
@@ -2245,14 +2245,14 @@ class wpdevart_bc_ViewThemes {
 						'show_booking_info' => array(
 							'id'   => 'show_booking_info',
 							'title' => __('Show booking details in payment form','booking-calendar'),
-							'description' => __('','booking-calendar'),
+							'description' => '',
 							'type' => 'checkbox',
 							'default' => ''
 						),
 						'enable_billing_address' => array(
 							'id'   => 'enable_billing_address',
 							'title' => __('Enable Billing address','booking-calendar'),
-							'description' => __('','booking-calendar'),
+							'description' => '',
 							'enable' => array('billing_address_form'),
 							'type' => 'checkbox_enable',
 							'default' => ''
@@ -2260,7 +2260,7 @@ class wpdevart_bc_ViewThemes {
 						'billing_address_form' => array(
 							'id'   => 'billing_address_form',
 							'title' => __('Select form for billing address','booking-calendar'),
-							'description' => __('','booking-calendar'),
+							'description' => '',
 							'type' => 'select',
 							'valid_options' => $form_rows,
 							'default' => ''
@@ -2268,7 +2268,7 @@ class wpdevart_bc_ViewThemes {
 						'enable_shipping_address' => array(
 							'id'   => 'enable_shipping_address',
 							'title' => __('Enable Shipping address','booking-calendar'),
-							'description' => __('','booking-calendar'),
+							'description' => '',
 							'enable' => array('shipping_address_form'),
 							'type' => 'checkbox_enable',
 							'default' => ''
@@ -2276,7 +2276,7 @@ class wpdevart_bc_ViewThemes {
 						'shipping_address_form' => array(
 							'id'   => 'shipping_address_form',
 							'title' => __('Select form for shipping address','booking-calendar'),
-							'description' => __('','booking-calendar'),
+							'description' => '',
 							'type' => 'select',
 							'valid_options' => $form_rows,
 							'default' => ''
@@ -2284,21 +2284,21 @@ class wpdevart_bc_ViewThemes {
 						'redirect_url_successful' => array(
 							'id'   => 'redirect_url_successful',
 							'title' => __('Redirect after payment','booking-calendar'),
-							'description' => __('','booking-calendar'),
+							'description' => '',
 							'type' => 'text',
 							'default' => ''
 						),
 						/*'redirect_url_failed' => array(
 							'id'   => 'redirect_url_failed',
 							'title' => __('Redirect URL after Failed order','booking-calendar'),
-							'description' => __('','booking-calendar'),
+							'description' => '',
 							'type' => 'text',
 							'default' => ''
 						),*/
 						'tax' => array(
 							'id'   => 'tax',
 							'title' => __('Tax','booking-calendar'),
-							'description' => __('','booking-calendar'),
+							'description' => '',
 							'type' => 'text',
 							'default' => ''
 						),
@@ -2307,7 +2307,7 @@ class wpdevart_bc_ViewThemes {
 						'pay_in_cash' => array(
 							'id'   => 'pay_in_cash',
 							'title' => __('Enable Pay in Cash','booking-calendar'),
-							'description' => __('','booking-calendar'),
+							'description' => '',
 							'type' => 'checkbox',
 							'default' => ''
 						),
@@ -2316,7 +2316,7 @@ class wpdevart_bc_ViewThemes {
 						'bank_transfer' => array(
 							'id'   => 'bank_transfer',
 							'title' => __('Enable Bank Transfer','booking-calendar'),
-							'description' => __('','booking-calendar'),
+							'description' => '',
 							'type' => 'checkbox',
 							'default' => ''
 						),
@@ -2326,7 +2326,7 @@ class wpdevart_bc_ViewThemes {
 						'paypal' => array(
 							'id'   => 'paypal',
 							'title' => __('Enable PayPal','booking-calendar'),
-							'description' => __('','booking-calendar'),
+							'description' => '',
 							'enable' => array('go_paypal','payment_mode','paypal_email','paypal_image'),
 							'type' => 'checkbox_enable',
 							'default' => ''
@@ -2334,7 +2334,7 @@ class wpdevart_bc_ViewThemes {
 						'go_paypal' => array(
 							'id'   => 'go_paypal',
 							'title' => __('Redirect to PayPal after submitting the Booking form','booking-calendar'),
-							'description' => __('','booking-calendar'),
+							'description' => '',
 							'enable' => array('payment_mode','transaction_type'),
 							'extra_div'=> true,
 							'type' => 'checkbox',
@@ -2343,7 +2343,7 @@ class wpdevart_bc_ViewThemes {
 						'payment_mode' => array(
 							'id'   => 'payment_mode',
 							'title' => __('Payment mode','booking-calendar'),
-							'description' => __('','booking-calendar'),
+							'description' => '',
 							'type' => 'select',
 							'valid_options' => array("live" => "Live", "sandbox" => "Sandbox"),
 							'default' => 'sandbox'
@@ -2359,35 +2359,35 @@ class wpdevart_bc_ViewThemes {
 						'paypal_email' => array(
 							'id'   => 'paypal_email',
 							'title' => __('PayPal email','booking-calendar'),
-							'description' => __('','booking-calendar'),
+							'description' => '',
 							'type' => 'text',
 							'default' => ''
 						),
 						'paypal_image' => array(
 							'id'   => 'paypal_image',
 							'title' => __('PayPal button image','booking-calendar'),
-							'description' => __('','booking-calendar'),
+							'description' => '',
 							'type' => 'upload',
 							'default' => WPDEVART_URL.'css/images/paynow.png'
 						),
 						/*'paypal_username' => array(
 							'id'   => 'paypal_username',
 							'title' => __('PayPal API user name','booking-calendar'),
-							'description' => __('','booking-calendar'),
+							'description' => '',
 							'type' => 'text',
 							'default' => ''
 						),
 						'paypal_password' => array(
 							'id'   => 'paypal_password',
 							'title' => __('PayPal API password','booking-calendar'),
-							'description' => __('','booking-calendar'),
+							'description' => '',
 							'type' => 'text',
 							'default' => ''
 						),
 						'paypal_signature' => array(
 							'id'   => 'paypal_signature',
 							'title' => __('PayPal API signature','booking-calendar'),
-							'description' => __('','booking-calendar'),
+							'description' => '',
 							'type' => 'text',
 							'default' => ''
 						),*/
@@ -2409,18 +2409,18 @@ class wpdevart_bc_ViewThemes {
 				<span class="admin_logo"></span>
 				<h1>
 				<?php if($id != 0){ 
-						_e('Edit Theme','booking-calendar');
+						esc_html_e('Edit Theme','booking-calendar');
 					} else { 
-						_e('Add Theme','booking-calendar');
+						esc_html_e('Add Theme','booking-calendar');
 					}  ?>
 				</h1>
 				<?php wpdevart_bc_Library::multi_lng();	?>
 			</div>
 			<form action="?page=wpdevart-themes" method="post" class="div-for-clear">
 				<div id="wpdevart_wpdevart-item_title">
-					<span><?php _e('Theme Name','booking-calendar'); ?></span> <input type="text" name="title" value="<?php if(isset($setting_rows->title)) echo esc_attr($setting_rows->title); ?>">
-					<input type="button" value="<?php _e('Save','booking-calendar'); ?>" class="action-link wpda-input" name="save" onclick="content_required('save',this)">
-					<input type="button" value="<?php _e('Apply','booking-calendar'); ?>" class="action-link wpda-input" name="apply" onclick="content_required('apply',this)">
+					<span><?php esc_html_e('Theme Name','booking-calendar'); ?></span> <input type="text" name="title" value="<?php if(isset($setting_rows->title)) echo esc_attr($setting_rows->title); ?>">
+					<input type="button" value="<?php esc_attr_e('Save','booking-calendar'); ?>" class="action-link wpda-input" name="save" onclick="content_required('save',this)">
+					<input type="button" value="<?php esc_attr_e('Apply','booking-calendar'); ?>" class="action-link wpda-input" name="apply" onclick="content_required('apply',this)">
 				</div>
 				<div id="wpdevart-tabs-container" class="div-for-clear">
 					<div id="wpdevart_theme-tabs" class="div-for-clear">
@@ -2480,7 +2480,7 @@ class wpdevart_bc_ViewThemes {
 						<?php  } ?>
 						<input type="hidden" id="button_action" name="button_action" value="">
 						<input type="hidden" name="task" value="save">
-						<input type="hidden" name="id" value="<?php echo $id; ?>">
+						<input type="hidden" name="id" value="<?php echo esc_attr($id); ?>">
 						<?php wp_nonce_field( 'save_item', '_wpdevart_bc_nonce' ); ?>
 				    </div>
 				</div>

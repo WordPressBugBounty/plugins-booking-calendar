@@ -1,4 +1,5 @@
 <?php 
+/* phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- queries on this plugin's own custom tables; there is no WordPress API for them. */
 
 /*############  Booking calendar Admin Menu Class ################*/
 
@@ -86,7 +87,7 @@ class wpdevart_bc_admin_menu{
 		wp_enqueue_media(); 
 		wp_enqueue_style(WPDEVART_PLUGIN_PREFIX.'-admin-style', WPDEVART_URL.'css/admin_style.css',array(),WPDEVART_VERSION);
 		wp_enqueue_style(WPDEVART_PLUGIN_PREFIX.'calendar-style', WPDEVART_URL.'css/booking.css',array(),WPDEVART_VERSION);
-		wp_register_script( WPDEVART_PLUGIN_PREFIX.'-admin-script', WPDEVART_URL.'js/admin_script.js', array("jquery"),WPDEVART_VERSION );
+		wp_register_script( WPDEVART_PLUGIN_PREFIX.'-admin-script', WPDEVART_URL.'js/admin_script.js', array("jquery"),WPDEVART_VERSION, false );
 		wp_localize_script( WPDEVART_PLUGIN_PREFIX.'-admin-script', WPDEVART_PLUGIN_PREFIX."_admin", array(
 			'ajaxUrl'     => admin_url( 'admin-ajax.php' ),
 			'ajaxNonce'   => wp_create_nonce( WPDEVART_PLUGIN_PREFIX . '_ajax_nonce' ),
@@ -103,7 +104,7 @@ class wpdevart_bc_admin_menu{
 			'date' => __("Date",'booking-calendar')
 		) );
 		wp_enqueue_script( WPDEVART_PLUGIN_PREFIX.'-admin-script' );
-		wp_register_script( 'wpdevart-booking-script', WPDEVART_URL.'js/booking.js', array("jquery"),WPDEVART_VERSION);
+		wp_register_script( 'wpdevart-booking-script', WPDEVART_URL.'js/booking.js', array("jquery"),WPDEVART_VERSION, false);
 		wp_localize_script( 'wpdevart-booking-script', WPDEVART_PLUGIN_PREFIX, array(
 			'ajaxUrl'         => admin_url( 'admin-ajax.php' ),
 			'ajaxNonce'       => wp_create_nonce( 'wpdevart_ajax_nonce' ),
@@ -119,7 +120,7 @@ class wpdevart_bc_admin_menu{
 		wp_enqueue_style('wpdevart-font-awesome', WPDEVART_URL . 'css/font-awesome/font-awesome.css',array(),WPDEVART_VERSION);
 		wp_enqueue_style(WPDEVART_PLUGIN_PREFIX.'-admin-style', WPDEVART_URL.'css/admin_style.css',array(),WPDEVART_VERSION);
 		wp_enqueue_style(WPDEVART_PLUGIN_PREFIX.'calendar-style', WPDEVART_URL.'css/booking.css',array(),WPDEVART_VERSION);
-		wp_register_script( WPDEVART_PLUGIN_PREFIX.'-admin-calendar', WPDEVART_URL.'js/admin_calendar.js', array("jquery"),WPDEVART_VERSION );
+		wp_register_script( WPDEVART_PLUGIN_PREFIX.'-admin-calendar', WPDEVART_URL.'js/admin_calendar.js', array("jquery"),WPDEVART_VERSION, false );
 		wp_localize_script( WPDEVART_PLUGIN_PREFIX.'-admin-calendar', WPDEVART_PLUGIN_PREFIX, array(
 			'ajaxUrl'     => admin_url( 'admin-ajax.php' ),
 			'ajaxNonce'   => wp_create_nonce( WPDEVART_PLUGIN_PREFIX . '_ajax_nonce' ),
@@ -207,7 +208,13 @@ class wpdevart_bc_admin_menu{
         }
         $content .= '<div><a target="_blank" class="wpda_hire_button" href="https://wpdevart.com/hire-a-wordpress-developer-online-submit-form/">Hire an Expert</a></div>';
         $content .= '</div>';
-        echo $content;
+        echo wp_kses($content, array(
+            'h1' => array('class' => true),
+            'div' => array('class' => true),
+            'a' => array('target' => true, 'class' => true, 'href' => true),
+            'img' => array('src' => true),
+            'p' => array('class' => true),
+        ));
     }
 
     public function featured_plugins() {
@@ -313,7 +320,14 @@ class wpdevart_bc_admin_menu{
             $html .= '<div style="clear:both"></div>';
             $html .= '</div>';
         }
-        echo $html;
+        echo wp_kses($html, array(
+            'h1' => array('class' => true),
+            'div' => array('class' => true, 'style' => true),
+            'a' => array('target' => true, 'href' => true, 'class' => true),
+            'img' => array('src' => true),
+            'h4' => array(),
+            'p' => array('class' => true),
+        ));
     }
 
     public function featured_themes() {
@@ -445,34 +459,40 @@ class wpdevart_bc_admin_menu{
             
         }
         $html .= '</div></div>';
-        echo $html;
+        echo wp_kses($html, array(
+            'div' => array('class' => true, 'data-slug' => true),
+            'h1' => array('class' => true),
+            'img' => array('src' => true, 'alt' => true),
+            'h2' => array('class' => true),
+            'a' => array('target' => true, 'aria-label' => true, 'class' => true, 'href' => true),
+        ));
     }
 	
 	public function uninstall_booking() {
 		global $wpdb;
-		if(isset( $_POST['uninstall_booking_data'] )   && wp_verify_nonce( $_POST['uninstall_booking_data'], 'uninstall_booking')){
-			$wpdb->query("DROP TABLE `" . $wpdb->prefix . "wpdevart_calendars`");
-			$wpdb->query("DROP TABLE `" . $wpdb->prefix . "wpdevart_dates`");
-			$wpdb->query("DROP TABLE `" . $wpdb->prefix . "wpdevart_forms`");
-			$wpdb->query("DROP TABLE `" . $wpdb->prefix . "wpdevart_extras`");
-			$wpdb->query("DROP TABLE `" . $wpdb->prefix . "wpdevart_themes`");
-			$wpdb->query("DROP TABLE `" . $wpdb->prefix . "wpdevart_reservations`");
-			$wpdb->query("DROP TABLE `" . $wpdb->prefix . "wpdevart_payments`");
+		if(isset( $_POST['uninstall_booking_data'] )   && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['uninstall_booking_data'] ) ), 'uninstall_booking')){
+			$wpdb->query("DROP TABLE `" . $wpdb->prefix . "wpdevart_calendars`"); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange -- explicit uninstall (manage_options page, nonce checked above) drops this plugin's own tables.
+			$wpdb->query("DROP TABLE `" . $wpdb->prefix . "wpdevart_dates`"); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange -- explicit uninstall (manage_options page, nonce checked above) drops this plugin's own tables.
+			$wpdb->query("DROP TABLE `" . $wpdb->prefix . "wpdevart_forms`"); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange -- explicit uninstall (manage_options page, nonce checked above) drops this plugin's own tables.
+			$wpdb->query("DROP TABLE `" . $wpdb->prefix . "wpdevart_extras`"); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange -- explicit uninstall (manage_options page, nonce checked above) drops this plugin's own tables.
+			$wpdb->query("DROP TABLE `" . $wpdb->prefix . "wpdevart_themes`"); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange -- explicit uninstall (manage_options page, nonce checked above) drops this plugin's own tables.
+			$wpdb->query("DROP TABLE `" . $wpdb->prefix . "wpdevart_reservations`"); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange -- explicit uninstall (manage_options page, nonce checked above) drops this plugin's own tables.
+			$wpdb->query("DROP TABLE `" . $wpdb->prefix . "wpdevart_payments`"); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange -- explicit uninstall (manage_options page, nonce checked above) drops this plugin's own tables.
 			delete_option("wpdevart_booking_version");
 			?>
 			<div id="message" class="updated fade">
-			  <p><?php _e('The following Database Tables successfully deleted:','booking-calendar'); ?></p>
-			  <p><?php echo $wpdb->prefix; ?>wpdevart_calendars,</p>
-			  <p><?php echo $wpdb->prefix; ?>wpdevart_dates,</p>
-			  <p><?php echo $wpdb->prefix; ?>wpdevart_forms,</p>
-			  <p><?php echo $wpdb->prefix; ?>wpdevart_extras,</p>
-			  <p><?php echo $wpdb->prefix; ?>wpdevart_themes,</p>
-			  <p><?php echo $wpdb->prefix; ?>wpdevart_reservations,</p>
-			  <p><?php echo $wpdb->prefix; ?>wpdevart_payments,</p>
+			  <p><?php esc_html_e('The following Database Tables successfully deleted:','booking-calendar'); ?></p>
+			  <p><?php echo esc_html($wpdb->prefix); ?>wpdevart_calendars,</p>
+			  <p><?php echo esc_html($wpdb->prefix); ?>wpdevart_dates,</p>
+			  <p><?php echo esc_html($wpdb->prefix); ?>wpdevart_forms,</p>
+			  <p><?php echo esc_html($wpdb->prefix); ?>wpdevart_extras,</p>
+			  <p><?php echo esc_html($wpdb->prefix); ?>wpdevart_themes,</p>
+			  <p><?php echo esc_html($wpdb->prefix); ?>wpdevart_reservations,</p>
+			  <p><?php echo esc_html($wpdb->prefix); ?>wpdevart_payments,</p>
 			</div>
 			<div class="wrap">
-			  <h1><?php _e('Uninstall Booking Calendar','booking-calendar'); ?></h1>
-			  <p><strong><a href="<?php echo wp_nonce_url('plugins.php?action=deactivate&amp;plugin=booking-calendar-pro/booking_calendar.php', 'deactivate-plugin_booking-calendar-pro/booking_calendar.php'); ?>"><?php _e('Click Here','booking-calendar'); ?></a><?php _e(' To Finish the Uninstallation','booking-calendar'); ?></strong></p>
+			  <h1><?php esc_html_e('Uninstall Booking Calendar','booking-calendar'); ?></h1>
+			  <p><strong><a href="<?php echo esc_url(wp_nonce_url('plugins.php?action=deactivate&amp;plugin=booking-calendar-pro/booking_calendar.php', 'deactivate-plugin_booking-calendar-pro/booking_calendar.php')); ?>"><?php esc_html_e('Click Here','booking-calendar'); ?></a><?php esc_html_e(' To Finish the Uninstallation','booking-calendar'); ?></strong></p>
 			</div>
 		  <?php
 			return;
@@ -483,11 +503,11 @@ class wpdevart_bc_admin_menu{
 			 <?php wp_nonce_field('uninstall_booking','uninstall_booking_data'); ?>
 			    <div class="div-for-clear">
 					<span class="admin_logo"></span>
-					<h1><?php _e('Uninstall Booking calendar','booking-calendar'); ?></h1>
+					<h1><?php esc_html_e('Uninstall Booking calendar','booking-calendar'); ?></h1>
 				</div>
-				<p><?php _e('Deactivating Booking calendar plugin does not remove any data that may have been created. To completely remove this plugin, you can uninstall it here.','booking-calendar'); ?></p>
-				<p style="color: #7052fb;"><strong><?php _e('WARNING:','booking-calendar'); ?></strong><?php _e('Once uninstalled, this can\'t be undone. You should use a Database Backup plugin of WordPress to back up all the data first.','booking-calendar'); ?></p>
-				<p style="color: #7052fb"><strong><?php _e('The following Database Tables will be deleted:','booking-calendar'); ?></strong></p>
+				<p><?php esc_html_e('Deactivating Booking calendar plugin does not remove any data that may have been created. To completely remove this plugin, you can uninstall it here.','booking-calendar'); ?></p>
+				<p style="color: #7052fb;"><strong><?php esc_html_e('WARNING:','booking-calendar'); ?></strong><?php esc_html_e('Once uninstalled, this can\'t be undone. You should use a Database Backup plugin of WordPress to back up all the data first.','booking-calendar'); ?></p>
+				<p style="color: #7052fb"><strong><?php esc_html_e('The following Database Tables will be deleted:','booking-calendar'); ?></strong></p>
 				<table class="widefat">
 				  <thead>
 					<tr>
@@ -497,21 +517,21 @@ class wpdevart_bc_admin_menu{
 				  <tr>
 					<td valign="top">
 					  <ol>
-						  <li><?php echo $wpdb->prefix; ?>wpdevart_calendars</li>
-						  <li><?php echo $wpdb->prefix; ?>wpdevart_dates</li>
-						  <li><?php echo $wpdb->prefix; ?>wpdevart_forms</li>
-						  <li><?php echo $wpdb->prefix; ?>wpdevart_extras</li>
-						  <li><?php echo $wpdb->prefix; ?>wpdevart_themes</li>
-						  <li><?php echo $wpdb->prefix; ?>wpdevart_reservations</li>
+						  <li><?php echo esc_html($wpdb->prefix); ?>wpdevart_calendars</li>
+						  <li><?php echo esc_html($wpdb->prefix); ?>wpdevart_dates</li>
+						  <li><?php echo esc_html($wpdb->prefix); ?>wpdevart_forms</li>
+						  <li><?php echo esc_html($wpdb->prefix); ?>wpdevart_extras</li>
+						  <li><?php echo esc_html($wpdb->prefix); ?>wpdevart_themes</li>
+						  <li><?php echo esc_html($wpdb->prefix); ?>wpdevart_reservations</li>
 					  </ol>
 					</td>
 				  </tr>
 				</table>
 				<p style="text-align: center;">
-				  <?php _e('Do you really want to uninstall Booking Calendar?','booking-calendar'); ?>
+				  <?php esc_html_e('Do you really want to uninstall Booking Calendar?','booking-calendar'); ?>
 				</p>
 				<p style="text-align: center;">
-				  <input type="checkbox" id="check_yes" value="yes" />&nbsp;<label for="check_yes"><?php _e('Yes','booking-calendar'); ?></label>
+				  <input type="checkbox" id="check_yes" value="yes" />&nbsp;<label for="check_yes"><?php esc_html_e('Yes','booking-calendar'); ?></label>
 				</p>
 				<p style="text-align: center;">
 				  <input type="submit" value="UNINSTALL" class="button-primary" onclick="if (check_yes.checked) {	if (!confirm('You are About to Uninstall booking calendar.\nThis Action Is Not Reversible.')) {return false; } } else { return false; }" />

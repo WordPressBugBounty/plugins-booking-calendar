@@ -1,4 +1,5 @@
 <?php
+/* phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- queries on this plugin's own custom tables; there is no WordPress API for them. */
 class wpdevart_bc_ControllerForms {
 	private $model;
 	private $view;
@@ -33,7 +34,7 @@ class wpdevart_bc_ControllerForms {
 	}
 
 	private function save($id) {
-		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce($_POST['_wpdevart_bc_nonce'], 'save_item')) {
+		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['_wpdevart_bc_nonce'])), 'save_item')) {
 			die('Sorry, your nonce did not verify.');
 		}
 		global $wpdb;
@@ -76,7 +77,7 @@ class wpdevart_bc_ControllerForms {
 	}
 
 	private function duplicate($id) {
-		if (! isset($_GET['_wpdevart_bc_nonce']) || ! wp_verify_nonce($_GET['_wpdevart_bc_nonce'], 'duplicate_item')) {
+		if (! isset($_GET['_wpdevart_bc_nonce']) || ! wp_verify_nonce(sanitize_text_field(wp_unslash($_GET['_wpdevart_bc_nonce'])), 'duplicate_item')) {
 			die('Sorry, your nonce did not verify.');
 		}
 		global $wpdb;
@@ -99,7 +100,7 @@ class wpdevart_bc_ControllerForms {
 	}
 
 	private function delete($id) {
-		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce($_POST['_wpdevart_bc_nonce'], 'delete_item')) {
+		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['_wpdevart_bc_nonce'])), 'delete_item')) {
 			die('Sorry, your nonce did not verify.');
 		}
 		global $wpdb;
@@ -107,7 +108,7 @@ class wpdevart_bc_ControllerForms {
 		$delete = true;
 		$exists = $this->model->check_exists($id);
 		if ($exists === false) {
-			$del_query = $wpdb->query($wpdb->prepare('DELETE FROM ' . $wpdb->prefix . 'wpdevart_forms WHERE id="%d"', $id));
+			$del_query = $wpdb->query($wpdb->prepare('DELETE FROM ' . $wpdb->prefix . 'wpdevart_forms WHERE id=%d', $id));
 			if ($del_query) {
 				$error_msg = "Item succesfully deleted.";
 			}
@@ -119,17 +120,17 @@ class wpdevart_bc_ControllerForms {
 	}
 
 	private function delete_selected() {
-		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce($_POST['_wpdevart_bc_nonce'], 'delete_item')) {
+		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['_wpdevart_bc_nonce'])), 'delete_item')) {
 			die('Sorry, your nonce did not verify.');
 		}
 		global $wpdb;
 		$error_msg = "";
 		$delete = true;
-		$check_for_action = (isset($_POST['check_for_action']) ? ($_POST['check_for_action']) : '');
+		$check_for_action = ((isset($_POST['check_for_action']) && is_array($_POST['check_for_action'])) ? array_map('intval', wp_unslash($_POST['check_for_action'])) : '');
 		foreach ($check_for_action as $check) {
 			$exists = $this->model->check_exists($check);
 			if ($exists === false) {
-				$del_query = $wpdb->query($wpdb->prepare('DELETE FROM ' . $wpdb->prefix . 'wpdevart_forms WHERE id="%d"', $check));
+				$del_query = $wpdb->query($wpdb->prepare('DELETE FROM ' . $wpdb->prefix . 'wpdevart_forms WHERE id=%d', $check));
 				if ($del_query) {
 					$error_msg = "Items succesfully deleted.";
 				}

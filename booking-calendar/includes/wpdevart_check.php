@@ -1,4 +1,5 @@
 <?php
+/* phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- queries on this plugin's own custom tables; there is no WordPress API for them. */
 class wpdevartCeck {
 	
 	private $theme;
@@ -18,14 +19,18 @@ class wpdevartCeck {
 		
 		$data = $this->data;
 		$price = 0;
+		/* a calendar with hours is booked by hours */
+		if (isset($this->theme['hours_enabled']) && $this->theme['hours_enabled'] == 'on' && (string) $data['start_hour'] === '') {
+			return false;
+		}
 		$main_price = $this->get_main_price();
 		
-		if(!empty($data['count_item'])) {
-			if ($data['count_item'] > $this->max_available){
-				return false;
-			}			
-			$main_price = $main_price * $data['count_item'];
+		/* the item count is always checked against the availability */
+		$count_item = max(1, intval($data['count_item']));
+		if ($count_item > $this->max_available){
+			return false;
 		}
+		$main_price = $main_price * $count_item;
 		if(!empty($data['extras'])) {
 			$extra_price = $this->get_extra_data($data['extras'], $main_price);
 			if (!$this->equalByPointOne($extra_price, $data['extras_price'])){
@@ -35,6 +40,9 @@ class wpdevartCeck {
 		}
 		if($this->multiple) {
 			$price = $this->get_discount_price($price);
+			if ($price === false) {
+				return false;
+			}
 		}
 		return $this->equalByPointOne($price, $this->data['total_price'] );
 	}
@@ -45,8 +53,8 @@ class wpdevartCeck {
 		$extra_price = 0;
 		$data = $this->data;
 		$calendar_id = $data["calendar_id"];
-		$extra_id = $wpdb->get_var($wpdb->prepare('SELECT extra_id FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id="%d"', $calendar_id));
-		$extra_info = $wpdb->get_var($wpdb->prepare('SELECT data FROM ' . $wpdb->prefix . 'wpdevart_extras WHERE id="%d"', $extra_id));
+		$extra_id = $wpdb->get_var($wpdb->prepare('SELECT extra_id FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id=%d', $calendar_id));
+		$extra_info = $wpdb->get_var($wpdb->prepare('SELECT data FROM ' . $wpdb->prefix . 'wpdevart_extras WHERE id=%d', $extra_id));
 		$extra_info = json_decode($extra_info, true);
 		$extras = json_decode($extras, true);
 		if(isset($extra_info['apply']) || isset($extra_info['save']))	{
@@ -69,6 +77,32 @@ class wpdevartCeck {
 	private function get_discount_price($price) { 
 		$data = $this->data;
 		if($data['sale_percent']){
+			/* only a discount configured in the theme (sale conditions) can be applied */
+			$key = $this->hour ? 'hours_sale_conditions' : 'sale_conditions';
+			$conditions = (isset($this->theme[$key]) && is_array($this->theme[$key])) ? $this->theme[$key] : array();
+			$sale_type = ($data['sale_type'] == "price") ? "price" : "percent";
+			/* the condition must be for this number of days/hours (as in the booking form) */
+			$counts = array((int) $data['day_count'], (int) ($this->hour ? $this->hour_count : $this->day_count));
+			$allowed = false;
+			if (isset($conditions['percent']) && is_array($conditions['percent'])) {
+				foreach ($conditions['percent'] as $i => $percent) {
+					if (!is_numeric($percent)) {
+						continue;
+					}
+					$cond_count = isset($conditions['count'][$i]) ? trim((string) $conditions['count'][$i]) : '';
+					if ($cond_count === '' || !in_array((int) $cond_count, $counts, true)) {
+						continue;
+					}
+					$type = (isset($conditions['type'][$i]) && $conditions['type'][$i] == "price") ? "price" : "percent";
+					if ($type === $sale_type && abs(floatval($percent) - floatval($data['sale_percent'])) < 0.0001) {
+						$allowed = true;
+						break;
+					}
+				}
+			}
+			if (!$allowed) {
+				return false;
+			}
 			if($data['sale_type'] == "price"){
 				$price = $price - $data['sale_percent'];
 			}else{
@@ -84,7 +118,7 @@ class wpdevartCeck {
 		$max_available = 0;
 		$data = $this->data;
 		if($data['single_day']) {
-			$date = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_dates WHERE calendar_id="%d" and day="%s"', $data['calendar_id'], $data['single_day']),ARRAY_A);
+			$date = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_dates WHERE calendar_id=%d and day=%s', $data['calendar_id'], $data['single_day']),ARRAY_A);
 			if ($date) {
 				$date_array = json_decode($date['data'],true);
 				if($data['start_hour']) {
@@ -113,7 +147,7 @@ class wpdevartCeck {
 		} else {
 			/*Multiple day*/
 			$this->multiple = true;
-			$dates = $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_dates WHERE calendar_id="%d" and day BETWEEN %s AND %s', $data['calendar_id'], $data['check_in'], $data['check_out']),ARRAY_A);
+			$dates = $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_dates WHERE calendar_id=%d and day BETWEEN %s AND %s', $data['calendar_id'], $data['check_in'], $data['check_out']),ARRAY_A);
 			$count = 0;
 			if ($dates) {
 				foreach($dates as $key => $value){
@@ -130,6 +164,10 @@ class wpdevartCeck {
 					
 					$count += 1;
 				}
+			}
+			/* every booked day must be open in the calendar */
+			if (count((array) $dates) < (int) $data['day_count']) {
+				$max_available = 0;
 			}
 			$this->day_count = $count;
 		}
@@ -167,7 +205,7 @@ class wpdevartCeck {
 	}
 	
 	function equalByPointOne($a, $b) {
-		return abs($a - $b) < 0.1; 
+		return abs((float) $a - (float) $b) < 0.1; /* numbers only: an empty value must not stop PHP 8 */
 	}
 	
 }

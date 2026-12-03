@@ -1,20 +1,23 @@
 <?php
 
 /**
- * Plugin Name: Booking Calendar WpDevArt
+ * Plugin Name: Booking calendar, Appointment Booking System
  * Plugin URI: https://wpdevart.com/wordpress-booking-calendar-plugin
  * Author URI: https://wpdevart.com 
  * Description: WordPress Booking Calendar plugin is an awesome tool to create a booking system for your website. Create booking calendars in a few minutes.
- * Version: 3.2.36
+ * Version: 3.3.0
  * Author: WpDevArt
- * License: GNU/GPLv3 http://www.gnu.org/licenses/gpl-3.0.html
+ * License: GPLv3
+ * License URI: https://www.gnu.org/licenses/gpl-3.0.html
+ * Requires at least: 4.7
  * Text Domain: booking-calendar
  */
 
 defined('ABSPATH') || die('Access Denied');
+/* phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- queries on this plugin's own custom tables; there is no WordPress API for them. */
 class wpdevart_bc_calendar {
 
-	protected $version = "3.2.35";
+	protected $version = "3.3.0";
 	protected $prefix = 'wpdevart';
 	public $options;
 	public static $booking_count = 1;
@@ -109,25 +112,23 @@ class wpdevart_bc_calendar {
 		if (!$version && !get_option("wpdevart_booking_version")) {
 			$wpdevart_bc_install_database->install_databese();
 			add_option("wpdevart_booking_version_new", $new_version, '', 'no');
-		} elseif (($version && version_compare($version, $new_version, '<')) || get_option("wpdevart_booking_version") != "0" || ($recreate_db && isset($_GET['_wpdevart_nonce']) && wp_verify_nonce($_GET['_wpdevart_nonce'], 'recreate_db_action'))) {
+		} elseif (($version && version_compare($version, $new_version, '<')) || get_option("wpdevart_booking_version") != "0" || ($recreate_db && isset($_GET['_wpdevart_nonce']) && wp_verify_nonce(sanitize_text_field(wp_unslash($_GET['_wpdevart_nonce'])), 'recreate_db_action'))) {
 			$version = !$version ? "10.10" : get_option("wpdevart_booking_version_new");
 			$wpdevart_bc_install_database->update_databese($version, $recreate_db);
 			update_option("wpdevart_booking_version_new", $new_version, "", "no");
 			update_option("wpdevart_booking_version", "0");
 		}
-		if (!is_dir(WPDEVART_UPLOADS)) {
-			mkdir(WPDEVART_UPLOADS, 0777);
-		}
+		wpdevart_bc_BookingCalendar::protect_upload_dir();
 	}
 
 	/*############  Required scripts function ################*/
 
 	public function registr_requeried_scripts() {
-		load_plugin_textdomain('booking-calendar', FALSE, basename(dirname(__FILE__)) . '/languages');
-		wp_enqueue_script('jquery-ui-datepicker', array('jquery'));
+		load_plugin_textdomain('booking-calendar', false, basename(dirname(__FILE__)) . '/languages'); // phpcs:ignore PluginCheck.CodeAnalysis.DiscouragedFunctions.load_plugin_textdomainFound -- loads the translations bundled in the plugin's own languages/ folder, which WordPress does not load automatically.
+		wp_enqueue_script('jquery-ui-datepicker');
 		if (!is_admin()) {
 			$scheme = is_ssl() ? "https" : "http";
-			wp_register_script('wpdevart-booking-script', WPDEVART_URL . 'js/booking.js', array("jquery"), WPDEVART_VERSION);
+			wp_register_script('wpdevart-booking-script', WPDEVART_URL . 'js/booking.js', array("jquery"), WPDEVART_VERSION, false);
 			wp_localize_script('wpdevart-booking-script', WPDEVART_PLUGIN_PREFIX, array(
 				'ajaxUrl'         => admin_url('admin-ajax.php', $scheme),
 				'ajaxNonce'       => wp_create_nonce('wpdevart_ajax_nonce'),
@@ -140,10 +141,11 @@ class wpdevart_bc_calendar {
 				'hour' => __("Hour", 'booking-calendar')
 			));
 			wp_enqueue_script('wpdevart-booking-script');
-			wp_enqueue_script('wpdevart-script', WPDEVART_URL . 'js/script.js', array("jquery"), WPDEVART_VERSION);
-			wp_enqueue_script("wpdevart-recaptcha", "https://www.google.com/recaptcha/api.js?onload=wpdevartRecaptchaInit&render=explicit", array("jquery"), WPDEVART_VERSION);
+			wp_enqueue_script('wpdevart-script', WPDEVART_URL . 'js/script.js', array("jquery"), WPDEVART_VERSION, false);
+			/* Google reCAPTCHA: registered here, loaded (in the footer) only by a form that shows a reCAPTCHA field */
+			wp_register_script("wpdevart-recaptcha", "https://www.google.com/recaptcha/api.js?onload=wpdevartRecaptchaInit&render=explicit", array("jquery", "wpdevart-booking-script"), WPDEVART_VERSION, true);
 		}
-		wp_enqueue_script('scrollto', WPDEVART_URL . 'js/jquery.scrollTo-min.js', array("jquery"), WPDEVART_VERSION);
+		wp_enqueue_script('scrollto', WPDEVART_URL . 'js/jquery.scrollTo-min.js', array("jquery"), WPDEVART_VERSION, false);
 		wp_enqueue_style('jquery-ui',  WPDEVART_URL . 'css/jquery-ui.css', array(), WPDEVART_VERSION);
 		wp_enqueue_style('wpdevart-font-awesome', WPDEVART_URL . 'css/font-awesome/font-awesome.css', array(), WPDEVART_VERSION);
 		wp_enqueue_style('wpdevart-style', WPDEVART_URL . 'css/style.css', array(), WPDEVART_VERSION);
@@ -195,7 +197,7 @@ class wpdevart_bc_calendar {
 
 
 	private static function get_now() {
-		$now = date('Y-m-d H:i:s');
+		$now = gmdate('Y-m-d H:i:s');
 		$tz_string     = get_option('timezone_string');
 		if ($tz_string) {
 			try {
@@ -244,8 +246,7 @@ class wpdevart_bc_calendar {
 			'date_created'      => __('Reservation Created Date', 'booking-calendar')
 		);
 		$like = '%' . $wpdb->esc_like($email_address) . '%';
-		$query = $wpdb->prepare("SELECT " . $wpdb->prefix . "wpdevart_reservations.*, " . $wpdb->prefix . "wpdevart_payments.* FROM " . $wpdb->prefix . "wpdevart_reservations LEFT JOIN " . $wpdb->prefix . "wpdevart_payments ON " . $wpdb->prefix . "wpdevart_reservations.id=" . $wpdb->prefix . "wpdevart_payments.res_id WHERE  " . $wpdb->prefix . "wpdevart_reservations.email LIKE %s LIMIT 0," . $limit, $like);
-		$rows = $wpdb->get_results($query);
+		$rows = $wpdb->get_results($wpdb->prepare("SELECT " . $wpdb->prefix . "wpdevart_reservations.*, " . $wpdb->prefix . "wpdevart_payments.* FROM " . $wpdb->prefix . "wpdevart_reservations LEFT JOIN " . $wpdb->prefix . "wpdevart_payments ON " . $wpdb->prefix . "wpdevart_reservations.id=" . $wpdb->prefix . "wpdevart_payments.res_id WHERE  " . $wpdb->prefix . "wpdevart_reservations.email LIKE %s LIMIT 0,%d", $like, $limit));
 
 
 		$cals = array();
@@ -256,9 +257,9 @@ class wpdevart_bc_calendar {
 
 			if (!isset($cals[$row->calendar_id])) {
 				$cals[$row->calendar_id] = array();
-				$cals[$row->calendar_id]["ids"] = $wpdb->get_row($wpdb->prepare('SELECT theme_id,form_id FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id="%d"', $row->calendar_id));
-				$theme_id = $wpdb->get_var($wpdb->prepare('SELECT theme_id FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id="%d"', $row->calendar_id));
-				$theme_rows = $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_themes WHERE id="%d"', $theme_id), ARRAY_A);
+				$cals[$row->calendar_id]["ids"] = $wpdb->get_row($wpdb->prepare('SELECT theme_id,form_id FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id=%d', $row->calendar_id));
+				$theme_id = $wpdb->get_var($wpdb->prepare('SELECT theme_id FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id=%d', $row->calendar_id));
+				$theme_rows = $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_themes WHERE id=%d', $theme_id), ARRAY_A);
 				if (isset($theme_rows[0])) {
 					$cals[$row->calendar_id]["theme_options"] = json_decode($theme_rows[0]["value"], true);
 				} else {
@@ -357,8 +358,7 @@ class wpdevart_bc_calendar {
 			'notify_user_paypal_failed_content'        => __('Notify user on paypal failed request content', 'booking-calendar'),
 		);
 		$like = '%' . $wpdb->esc_like($email_address) . '%';
-		$query = $wpdb->prepare('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_themes WHERE  value LIKE %s LIMIT 0,' . $limit, $like);
-		$rows = $wpdb->get_results($query);
+		$rows = $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_themes WHERE  value LIKE %s LIMIT 0,%d', $like, $limit));
 
 		foreach ($rows as $row) {
 			$data_to_export = array();
@@ -416,7 +416,7 @@ class wpdevart_bc_calendar {
 		$like = '%' . $wpdb->esc_like($email_address) . '%';
 		$pay_id = $wpdb->get_var($wpdb->prepare("SELECT " . $wpdb->prefix . "wpdevart_payments.pay_id FROM " . $wpdb->prefix . "wpdevart_reservations LEFT JOIN " . $wpdb->prefix . "wpdevart_payments ON " . $wpdb->prefix . "wpdevart_reservations.id=" . $wpdb->prefix . "wpdevart_payments.res_id WHERE  " . $wpdb->prefix . "wpdevart_reservations.email LIKE %s", $like));
 		if ($pay_id) {
-			$query = $wpdb->query($wpdb->prepare('DELETE FROM ' . $wpdb->prefix . 'wpdevart_payments WHERE pay_id="%d"', $pay_id));
+			$query = $wpdb->query($wpdb->prepare('DELETE FROM ' . $wpdb->prefix . 'wpdevart_payments WHERE pay_id=%d', $pay_id));
 			$count += $query ? 1 : 0;
 		}
 
@@ -453,7 +453,7 @@ class wpdevart_bc_calendar {
 		global $wpdb;
 		if ($form) {
 			$form_value = json_decode($form, true);
-			$form_info = $wpdb->get_var($wpdb->prepare('SELECT data FROM ' . $wpdb->prefix . 'wpdevart_forms WHERE id="%d"', $form_id));
+			$form_info = $wpdb->get_var($wpdb->prepare('SELECT data FROM ' . $wpdb->prefix . 'wpdevart_forms WHERE id=%d', $form_id));
 			if ($form_info) {
 				$form_info = json_decode($form_info, true);
 				if (isset($form_info['apply']) || isset($form_info['save'])) {
@@ -481,8 +481,10 @@ class wpdevart_bc_calendar {
 					$field_val = implode(", ", $field_val);
 				}
 				if ($form_fild_data["type"] == "upload" && trim($field_val) != "")
-					$field_val = "<a href='" . $field_val . "' target='_blank'>" . __("File", 'booking-calendar') . "</a>";
-				$value .= "<strong>" . $form_fild_data["label"] . ":</strong> " . $field_val . "<br />";
+					$field_val = "<a href='" . esc_url($field_val) . "' target='_blank'>" . esc_html__("File", 'booking-calendar') . "</a>";
+				else
+					$field_val = esc_html($field_val);
+				$value .= "<strong>" . esc_html($form_fild_data["label"]) . ":</strong> " . $field_val . "<br />";
 			}
 		}
 
@@ -494,17 +496,18 @@ class wpdevart_bc_calendar {
 		if (!check_ajax_referer('wpdevart_ajax_nonce', 'wpdevart_nonce')) {
 			die('Request has failed.');
 		}
-		$response = isset($_POST['wpdevart_captcha']) ? esc_html($_POST['wpdevart_captcha']) : "";
+		$response = isset($_POST['wpdevart_captcha']) ? sanitize_text_field(wp_unslash($_POST['wpdevart_captcha'])) : "";
 		$global_settings = get_option("wpdevartec_settings") === false ? array() :  json_decode(get_option("wpdevartec_settings"), true);
 		$secret = isset($global_settings["recaptcha_private_key"]) ? $global_settings["recaptcha_private_key"] : "";
-		$verify = wp_remote_get("https://www.google.com/recaptcha/api/siteverify?secret={$secret}&response={$response}");
+		$verify = ($response !== "") ? wp_remote_post("https://www.google.com/recaptcha/api/siteverify", array('body' => array('secret' => $secret, 'response' => $response))) : false;
 		if (is_array($verify) && ! is_wp_error($verify)) {
-			$body    = $verify['body'];
-			$captcha_success = json_decode($body);
-			if ($captcha_success->success == false) {
-				echo 0;
-			} else if ($captcha_success->success == true) {
+			$captcha_success = json_decode(wp_remote_retrieve_body($verify));
+			if (is_object($captcha_success) && !empty($captcha_success->success)) {
+				/* the booking request (save_reserv) accepts this answer once, for 10 minutes */
+				set_transient('wpdevart_rc_' . md5($response), 1, 10 * MINUTE_IN_SECONDS);
 				echo 1;
+			} else {
+				echo 0;
 			}
 		} else {
 			echo 0;
@@ -529,13 +532,13 @@ class wpdevart_bc_calendar {
 		$main_class = new wpdevart_Main($id, $widget);
 		$id = intval($id);	
 		ob_start();
-		echo $main_class->main_booking_calendar($id, $res_id, $date, $ajax, $selected, $data, $submit, $hours);
+		echo $main_class->main_booking_calendar($id, $res_id, $date, $ajax, $selected, $data, $submit, $hours); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- calendar/form HTML (with inline script) built by wpdevart_Main::main_booking_calendar() (includes/main_class.php, includes/booking_class.php), which escapes the dynamic values where it builds them.
 		return ob_get_clean();
 	}
 
 	public function wpdevart_booking_calendar_res($id = 0, $date = '', $ajax = false) {
 		$main_class = new wpdevart_Main($id);
-		echo $main_class->main_booking_calendar_res($date, $ajax);
+		echo $main_class->main_booking_calendar_res($date, $ajax); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- calendar HTML built by wpdevart_Main::main_booking_calendar_res() (includes/main_class.php, includes/booking_class.php), which escapes the dynamic values where it builds them.
 	}
 
 	public function  wpdevart_get_interval_dates() {
@@ -550,7 +553,7 @@ class wpdevart_bc_calendar {
 		if (!check_ajax_referer('wpdevart_ajax_nonce', 'wpdevart_nonce')) {
 			die('Request has failed.');
 		}
-		$id = isset($_POST['wpdevart_id']) ? sanitize_text_field($_POST['wpdevart_id']) : 0;
+		$id = isset($_POST['wpdevart_id']) ? sanitize_text_field(wp_unslash($_POST['wpdevart_id'])) : 0;
 		$main_class = new wpdevart_Main($id, false);
 		$main_class->main_ajax();
 		wp_die();
@@ -560,7 +563,7 @@ class wpdevart_bc_calendar {
 		if (!check_ajax_referer('wpdevart_ajax_nonce', 'wpdevart_nonce')) {
 			die('Request has failed.');
 		}
-		$id = isset($_POST['wpdevart_id']) ? sanitize_text_field($_POST['wpdevart_id']) : 0;
+		$id = isset($_POST['wpdevart_id']) ? sanitize_text_field(wp_unslash($_POST['wpdevart_id'])) : 0;
 		$main_class = new wpdevart_Main($id, false);
 		$main_class->main_form_ajax();
 		wp_die();
@@ -576,12 +579,19 @@ class wpdevart_bc_calendar {
 	}
 
 	public function wpdevart_payment() {
-		if (!check_ajax_referer('wpdevart_ajax_nonce', 'wpdevart_nonce')) {
-			die('Request has failed.');
+		$task = isset($_GET['task']) ? sanitize_key(wp_unslash($_GET['task'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- PayPal IPN (server-to-server) and PayPal return link cannot send a nonce, see below.
+		if ($task !== 'paypal_notify' && $task !== 'paypal_cancel') {
+			wp_die('Request has failed.', '', array('response' => 400));
 		}
+		/*
+		 * No nonce here: PayPal's server-to-server notification (IPN) and its browser return cannot send one.
+		 * paypal_notify is verified with PayPal itself and checked against the reservation,
+		 * paypal_cancel requires a signed link (see admin/controllers/Payment.php).
+		 */
 		require_once(WPDEVART_PLUGIN_DIR . 'admin/controllers/Payment.php');
 		$controller = new wpdevart_bc_ControllerPayments();
 		$controller->perform();
+		wp_die();
 	}
 
 	public function wpdevart_quick_update() {
@@ -600,18 +610,18 @@ class wpdevart_bc_calendar {
 			die('Request has failed.');
 		}
 		if (isset($_POST['wpdevart_field_type'])) {
-			$type = str_replace('_field', '', sanitize_text_field($_POST['wpdevart_field_type']));
+			$type = str_replace('_field', '', sanitize_text_field(wp_unslash($_POST['wpdevart_field_type'])));
 		}
-		$max_id = isset($_POST['wpdevart_field_max']) ? sanitize_text_field($_POST['wpdevart_field_max']) : 0;
-		$count =  isset($_POST['wpdevart_field_count'])  ? sanitize_text_field($_POST['wpdevart_field_count']) : 0;
+		$max_id = isset($_POST['wpdevart_field_max']) ? sanitize_text_field(wp_unslash($_POST['wpdevart_field_max'])) : 0;
+		$count =  isset($_POST['wpdevart_field_count'])  ? sanitize_text_field(wp_unslash($_POST['wpdevart_field_count'])) : 0;
 		$args =  array(
 			'name'   => 'form_field' . ($max_id + 1 + $count),
-			'label' => __('New ' . $type . ' Field', 'booking-calendar'),
+			'label' => __('New ' . $type . ' Field', 'booking-calendar'), // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- the label depends on the field type being added; kept as a runtime lookup so the existing translation of "New countries Field" (literal in includes/textfortr.php) still applies.
 			'type' => $type,
 			'default' => ''
 		);
 		$function_name = "wpdevart_form_" . $type;
-		wpdevart_bc_Library::$function_name($args, array('label' => __('New ' . $type . ' Field', 'booking-calendar')));
+		wpdevart_bc_Library::$function_name($args, array('label' => __('New ' . $type . ' Field', 'booking-calendar'))); // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- same runtime lookup as above.
 		wp_die();
 	}
 
@@ -620,8 +630,8 @@ class wpdevart_bc_calendar {
 		if (!check_ajax_referer('wpdevart_ajax_nonce', 'wpdevart_form_nonce') || !current_user_can($capability)) {
 			die('Request has failed.');
 		}
-		$max_id =  isset($_POST['wpdevart_extra_field_max'])  ? sanitize_text_field($_POST['wpdevart_extra_field_max']) : 0;
-		$count = isset($_POST['wpdevart_extra_field_count'])  ? sanitize_text_field($_POST['wpdevart_extra_field_count']) : 0;
+		$max_id =  isset($_POST['wpdevart_extra_field_max'])  ? sanitize_text_field(wp_unslash($_POST['wpdevart_extra_field_max'])) : 0;
+		$count = isset($_POST['wpdevart_extra_field_count'])  ? sanitize_text_field(wp_unslash($_POST['wpdevart_extra_field_count'])) : 0;
 		$args =  array(
 			'name'   => 'extra_field' . ($max_id + 1 + $count),
 			'label' => __('New Extra', 'booking-calendar'),
@@ -663,11 +673,11 @@ class wpdevart_bc_calendar {
 		if (!check_ajax_referer('wpdevart_ajax_nonce', 'wpdevart_form_nonce') || !current_user_can($capability)) {
 			die('Request has failed.');
 		}
-		$max_id = isset($_POST['wpdevart_extra_field_item_max']) ? sanitize_text_field($_POST['wpdevart_extra_field_item_max']) : 0;
+		$max_id = isset($_POST['wpdevart_extra_field_item_max']) ? sanitize_text_field(wp_unslash($_POST['wpdevart_extra_field_item_max'])) : 0;
 		if (isset($_POST['wpdevart_extra_field'])) {
-			$extra_field = sanitize_text_field($_POST['wpdevart_extra_field']);
+			$extra_field = sanitize_text_field(wp_unslash($_POST['wpdevart_extra_field']));
 		}
-		$count = isset($_POST['wpdevart_extra_field_item_count']) ? sanitize_text_field($_POST['wpdevart_extra_field_item_count']) : 0;
+		$count = isset($_POST['wpdevart_extra_field_item_count']) ? sanitize_text_field(wp_unslash($_POST['wpdevart_extra_field_item_count'])) : 0;
 		$args =  array(
 			'name' => 'field_item' . ($max_id + 1 + $count),
 			'label' => ($max_id + 1),

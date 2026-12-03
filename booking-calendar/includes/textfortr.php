@@ -1,4 +1,5 @@
 <?php
+defined('ABSPATH') || die('Access Denied');
 __('January', 'booking-calendar');
 __('February', 'booking-calendar');
 __('March', 'booking-calendar');

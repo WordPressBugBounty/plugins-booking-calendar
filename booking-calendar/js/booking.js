@@ -894,7 +894,7 @@ function change_count(el,id,pos,currency) {
 			var extra = jQuery("#" + jQuery(this).data('id'));
 			if(jQuery(this).find("span:first-child").html() != "") {
 				if(jQuery(this).find("input.extra_price_value").val() != "") {
-					operation = jQuery(this).find(".extra_price").data("extraop");
+					operation = wpdevartOp(jQuery(this).find(".extra_price").data("extraop"));
 					extraprice = jQuery(this).find(".extra_price").data("extraprice");
 					if( jQuery(this).find(".extra_percent").length != 0 && jQuery(this).find(".extra_percent").is(":visible")) {
 						jQuery(this).find("input.extra_price_value").val(operation+(extraprice*(old_price*(jQuery(el).val()))/100));
@@ -923,9 +923,9 @@ function change_count(el,id,pos,currency) {
 	jQuery(form_container).find(".start_total_price span").html(wpdaformatTwoDecimals(total_price));
 	if(jQuery(form_container).find(".price").length != 0)
 		jQuery(form_container).find(".price span").html(old_price*(jQuery(el).val()));
-	jQuery(form_container).find(".wpdevart_extra_price_value").val(eval(extra_price_value));
+	jQuery(form_container).find(".wpdevart_extra_price_value").val(wpdevartEvalPrice(extra_price_value));
 	if(isNaN(total_price)){
-		total_price = eval(extra_price_value);	
+		total_price = wpdevartEvalPrice(extra_price_value);	
 	}
 	jQuery(form_container).find(".wpdevart_total_price_value").val(total_price);	
 	jQuery(form_container).find(".wpdevart_price_value").val(old_price*(jQuery(el).val()));
@@ -939,11 +939,11 @@ function change_extra(el,pos,currency) {
 	var id = jQuery(el).attr("id"),
 		form_container = jQuery(el).closest(".wpdevart-booking-form-container"),
 	    thisprice =  jQuery(el).find("option:selected").data("price"),
-	    thisop =  jQuery(el).find("option:selected").data("operation"),
+	    thisop =  wpdevartOp(jQuery(el).find("option:selected").data("operation")),
 	    label =  jQuery(el).find("option:selected").data("label"),
 	    thistype =  jQuery(el).find("option:selected").data("type"),
 	    extraprice =  ((jQuery(form_container).find("."+id+" input.extra_price_value").val())? parseFloat(jQuery(form_container).find("."+id+" input.extra_price_value").val()) : 0),
-	    extraop =  jQuery(form_container).find("."+id+" .extra_price").data("extraop"),
+	    extraop =  wpdevartOp(jQuery(form_container).find("."+id+" .extra_price").data("extraop")),
 	    item_count =  (jQuery(form_container).find(".wpdevart_count_item").length !=0)? jQuery(form_container).find(".wpdevart_count_item").val() : 1,
 	    total_price =  0,
 	    extra_price_value =  0,
@@ -961,7 +961,7 @@ function change_extra(el,pos,currency) {
 	}
 	if(jQuery(form_container).find("."+id).length != 0) {
 		jQuery(form_container).find("."+id+" .extra_price").data("extraop", thisop);
-		jQuery(form_container).find("."+id+" .option_label").html(label);
+		jQuery(form_container).find("."+id+" .option_label").html(wpdevartEscHtml(label));
 		if(thisprice) {
 			if(!jQuery(el).hasClass("wpdevart-independent") && !jQuery(el).hasClass("wpdevart-independent_counts")) {
 				var indep_price = thisprice * selected_count * item_count;
@@ -996,7 +996,7 @@ function change_extra(el,pos,currency) {
 				}
 				jQuery(form_container).find("."+id+" span.extra_price_value").html(thisop+(pos=="before" ? currency : "")+wpdaformatTwoDecimals(new_price)+(pos=="after" ? currency : ""));
 				jQuery(form_container).find("."+id+" input.extra_price_value").val(thisop+new_price);
-				jQuery(form_container).find("."+id+" .extra_percent").html(thisprice+"%").show();
+				jQuery(form_container).find("."+id+" .extra_percent").html(wpdevartEscHtml(thisprice)+"%").show();
 				jQuery(form_container).find("."+id+" .extra_price").show();
 				jQuery(form_container).find("."+id+" .extra_price").data("extraprice", thisprice);
 				total_price = (thisop == "+")? (new_total + new_price) : (new_total - new_price);
@@ -1013,10 +1013,10 @@ function change_extra(el,pos,currency) {
 		jQuery(form_container).find(".start_total_price span").html(wpdaformatTwoDecimals(total_price));
 		
 		if(isNaN(total_price)){
-			total_price = eval(extra_price_value);	
+			total_price = wpdevartEvalPrice(extra_price_value);	
 		}
 		jQuery(form_container).find(".wpdevart_total_price_value").val(total_price);
-		jQuery(form_container).find(".wpdevart_extra_price_value").val(eval(extra_price_value));
+		jQuery(form_container).find(".wpdevart_extra_price_value").val(wpdevartEvalPrice(extra_price_value));
 		changeTotalPrice(pos,total_price,selected_count,form_container,currency,booking_id);
 	}
 	
@@ -1065,7 +1065,7 @@ function reservation_info(el,price,price_div,total_div,extra_div,currency,id,ext
 		jQuery(form_container).find(".wpdevart_extras").each(function(sel_index,select){
 			var label = jQuery(select).parent().parent().find("label").html(),
 				option_label = jQuery(select).find("option:selected").data("label"),
-				operation = jQuery(select).find("option:selected").data("operation"),
+				operation = wpdevartOp(jQuery(select).find("option:selected").data("operation")),
 				type = jQuery(select).find("option:selected").data("type"),
 				opt_price = parseFloat(jQuery(select).find("option:selected").data("price"));
 				if(isNaN(opt_price)){
@@ -1098,31 +1098,31 @@ function reservation_info(el,price,price_div,total_div,extra_div,currency,id,ext
 				total_price = parseFloat(total_price);
 				extra_price_value += operation+((price * opt_price)/100);
 			}
-			extra_div += "<div class='wpdevart-extra-info wpdevart-extra-"+sel_index+" reserv_info_row "+(jQuery(select).attr("id"))+"' data-id='"+(jQuery(select).attr("id"))+"'><span class='reserv_info_cell'>"+label+"</span><span class='reserv_info_cell_value'><span class='option_label'>"+option_label+"</span>"+option_info+"</span></div>";
+			extra_div += "<div class='wpdevart-extra-info wpdevart-extra-"+sel_index+" reserv_info_row "+(jQuery(select).attr("id"))+"' data-id='"+(jQuery(select).attr("id"))+"'><span class='reserv_info_cell'>"+label+"</span><span class='reserv_info_cell_value'><span class='option_label'>"+wpdevartEscHtml(option_label)+"</span>"+option_info+"</span></div>";
 			
 		});
 	}
 	if(isNaN(total_price)){
-		total_price = eval(extra_price_value);	
+		total_price = wpdevartEvalPrice(extra_price_value);	
 	}
 	if(price != 0) {
-		price_div = (hide_price == 1) ? "" : "<div class='reserv_info_row'><span class='reserv_info_cell'>"+(jQuery(el).closest(".booking_calendar_main_container").data("price"))+"</span><span class='reserv_info_cell_value price' data-price='"+price+"'>"+((pos == "before") ? currency : "")+"<span>"+wpdaformatTwoDecimals(price)+"</span>"+((pos == "after") ? currency : "")+"</span></div>";
+		price_div = (hide_price == 1) ? "" : "<div class='reserv_info_row'><span class='reserv_info_cell'>"+wpdevartEscHtml(jQuery(el).closest(".booking_calendar_main_container").data("price"))+"</span><span class='reserv_info_cell_value price' data-price='"+price+"'>"+((pos == "before") ? currency : "")+"<span>"+wpdaformatTwoDecimals(price)+"</span>"+((pos == "after") ? currency : "")+"</span></div>";
 	}
 	total_div = (hide_price == 1) ? "" : "<div class='wpdevart-total-price reserv_info_row'><span class='reserv_info_cell'>" + total_tr + "</span><span class='reserv_info_cell_value total_price'><span class='start_total_price'>"+((pos == "before") ? currency : "")+"<span>" + wpdaformatTwoDecimals(total_price) + "</span>"+((pos == "after") ? currency : "")+"</span><span class='sale_total_price'></span></span></div>";
 	
 	if(single_date === false) {
 		if(hours_enabled) {
-			day_info = "<div class='reserv_info_row'><span class='reserv_info_cell'>" + wpdevart.date + "</span><span class='reserv_info_cell_value'>"+jQuery(form_container).closest(".booking_calendar_main_container").find(".selected").data("dateformat")+"</span></div>";
+			day_info = "<div class='reserv_info_row'><span class='reserv_info_cell'>" + wpdevart.date + "</span><span class='reserv_info_cell_value'>"+wpdevartEscHtml(jQuery(form_container).closest(".booking_calendar_main_container").find(".selected").data("dateformat"))+"</span></div>";
 		}		
-		jQuery(form_container).find(".check-info").html(day_info + "<div class='reserv_info_row'><span class='reserv_info_cell'>" + jQuery(form_container).find("label.wpdevart_form_checkin").html() + "</span><span class='reserv_info_cell_value'>"+check_in+"</span></div><div class='reserv_info_row'><span class='reserv_info_cell'>" + jQuery(form_container).find("label.wpdevart_form_checkout").html() + "</span><span class='reserv_info_cell_value'>"+check_out+"</span></div>"+item_count+price_div+extra_div+total_div+"");
+		jQuery(form_container).find(".check-info").html(day_info + "<div class='reserv_info_row'><span class='reserv_info_cell'>" + jQuery(form_container).find("label.wpdevart_form_checkin").html() + "</span><span class='reserv_info_cell_value'>"+wpdevartEscHtml(check_in)+"</span></div><div class='reserv_info_row'><span class='reserv_info_cell'>" + jQuery(form_container).find("label.wpdevart_form_checkout").html() + "</span><span class='reserv_info_cell_value'>"+wpdevartEscHtml(check_out)+"</span></div>"+item_count+price_div+extra_div+total_div+"");
 	} else {
 		if(hours_enabled) {
-			jQuery(form_container).find(".check-info").html("<div class='reserv_info_row'><span class='reserv_info_cell'>" + wpdevart.date + "</span><span class='reserv_info_cell_value'>"+jQuery(form_container).closest(".booking_calendar_main_container").find(".selected").data("dateformat")+"</span></div><div class='reserv_info_row'><span 	class='reserv_info_cell'>" + wpdevart.hour + "</span><span class='reserv_info_cell_value'>"+single_date+"</span></div>"+item_count+price_div+extra_div+total_div);
+			jQuery(form_container).find(".check-info").html("<div class='reserv_info_row'><span class='reserv_info_cell'>" + wpdevart.date + "</span><span class='reserv_info_cell_value'>"+wpdevartEscHtml(jQuery(form_container).closest(".booking_calendar_main_container").find(".selected").data("dateformat"))+"</span></div><div class='reserv_info_row'><span 	class='reserv_info_cell'>" + wpdevart.hour + "</span><span class='reserv_info_cell_value'>"+wpdevartEscHtml(single_date)+"</span></div>"+item_count+price_div+extra_div+total_div);
 		} else {
-			jQuery(form_container).find(".check-info").html("<div class='reserv_info_row'><span 	class='reserv_info_cell'>" + wpdevart.date + "</span><span class='reserv_info_cell_value'>"+single_date+"</span></div>"+item_count+price_div+extra_div+total_div);
+			jQuery(form_container).find(".check-info").html("<div class='reserv_info_row'><span 	class='reserv_info_cell'>" + wpdevart.date + "</span><span class='reserv_info_cell_value'>"+wpdevartEscHtml(single_date)+"</span></div>"+item_count+price_div+extra_div+total_div);
 		}
 	}
-	jQuery(form_container).find(".wpdevart_extra_price_value").val(eval(extra_price_value));
+	jQuery(form_container).find(".wpdevart_extra_price_value").val(wpdevartEvalPrice(extra_price_value));
     jQuery(form_container).find(".wpdevart_total_price_value").val(total_price);	
 	jQuery(form_container).find(".wpdevart_price_value").val(price);
 	changeTotalPrice(pos,total_price,selected_count,form_container,currency,booking_id);
@@ -1149,12 +1149,13 @@ function changeTotalPrice(pos,total_price,day_count,form_container,currency,book
 				var total = total_price - conditions.percent[index];
 				jQuery("#wpdevart_sale_type" + booking_id ).val("price");
 			}
-			var sale = (type == "percent") ? conditions.percent[index] + "%" : (((pos == "before") ? currency : "") + (conditions.percent[index] + ((pos == "after") ? currency : "")));
+			var sale_value = wpdevartEscHtml(conditions.percent[index]);
+			var sale = (type == "percent") ? sale_value + "%" : (((pos == "before") ? currency : "") + (sale_value + ((pos == "after") ? currency : "")));
 			jQuery(form_container).find(".sale_total_price").html("<span class='sale_percent'>-" + sale +"</span><span>"+((pos == "before") ? currency : "")+"<span>" + total + "</span>"+((pos == "after") ? currency : "")+"</span>");
 			jQuery(form_container).find(".wpdevart_total_price_value").val(total);
 			/*wpdevartUpdateValues(total);*/
 			if(!jQuery(form_container).find(".sale_percent_value").length){
-				jQuery(form_container).find("form").append('<input type="hidden" class="sale_percent_value" id="sale_percent_value' + booking_id + '" name="sale_percent_value' + booking_id + '" value="' + conditions.percent[index] + '">');
+				jQuery(form_container).find("form").append('<input type="hidden" class="sale_percent_value" id="sale_percent_value' + booking_id + '" name="sale_percent_value' + booking_id + '" value="' + sale_value + '">');
 			} else {
 				jQuery(form_container).find(".sale_percent_value").val(conditions.percent[index]);
 			}
@@ -1392,6 +1393,19 @@ function wpdevarDdateDiff (date1,date2) {
 	dt1 = new Date(date1);
 	dt2 = new Date(date2);
 	return Math.floor((Date.UTC(dt2.getFullYear(), dt2.getMonth(), dt2.getDate()) - Date.UTC(dt1.getFullYear(), dt1.getMonth(), dt1.getDate()) ) /(1000 * 60 * 60 * 24));
+}
+/* Escapes a value before it is inserted as HTML. */
+function wpdevartEscHtml(value) {
+	return String((value === null || typeof value === "undefined") ? "" : value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+}
+/* Extra operations are only + or -. */
+function wpdevartOp(value) {
+	return (value === "-") ? "-" : "+";
+}
+/* Evaluates a sum of numbers like "0+5-2.5" (anything else gives NaN, as before). */
+function wpdevartEvalPrice(value) {
+	value = String(value);
+	return /^[0-9eE+\-.\s]*$/.test(value) ? eval(value) : NaN;
 }
 function wpdaformatTwoDecimals(value) {	
     let num = Number(value); // convert to number

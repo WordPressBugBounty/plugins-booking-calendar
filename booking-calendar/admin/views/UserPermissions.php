@@ -101,7 +101,7 @@ class wpdevart_bc_ViewUserpermissions {
 		<div id="wpdevart_themes" class="wpdevart-list-container user-permissions">
 			<div id="action-buttons" class="div-for-clear">
 				<div class="div-for-clear">
-					<h1><?php _e('User permissions for booking calendar pages','booking-calendar'); ?> </h1>
+					<h1><?php esc_html_e('User permissions for booking calendar pages','booking-calendar'); ?> </h1>
 				</div>
 			</div>	
 			<form action="admin.php?page=wpdevart-user-permissions" method="post" id="calendars_form">
@@ -120,7 +120,7 @@ class wpdevart_bc_ViewUserpermissions {
 					</div>	
 				</div>
 				<input type="hidden" name="task" value="save">
-				<input type="submit" value="<?php _e('Save','booking-calendar'); ?>" class="action-link wpda-input" name="save">
+				<input type="submit" value="<?php esc_attr_e('Save','booking-calendar'); ?>" class="action-link wpda-input" name="save">
 				<?php wp_nonce_field( 'save_item', '_wpdevart_bc_nonce' ); ?>
 			</form>
 		</div>

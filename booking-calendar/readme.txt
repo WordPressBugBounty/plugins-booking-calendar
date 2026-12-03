@@ -2,9 +2,9 @@
 Contributors: wpdevart
 Donate link: https://wpdevart.com/wordpress-booking-calendar-plugin/
 Tags: Booking, booking system, appointment booking, Booking calendar, reservation calendar
-Requires at least: 3.4.0
-Tested up to: 6.9
-Stable tag: 3.2.36
+Requires at least: 4.7
+Tested up to: 7.1
+Stable tag: 3.3.0
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -88,6 +88,30 @@ You can upgrade the free version to [Pro version](https://wpdevart.com/wordpress
 
 This plugin is one of the most important tool for any reservation website. Scheduling engine is an handy tool for creating any type of Scheduling system(for example Hotel and Restaurant booking, salon booking, meeting room booking, travel and tour shedulding, service and seat shedulding, car rent, event booking ...).
 You can also use our plugin for cottages, hotel rooms, houses, villas, apartments, bikes, technics, pools, beauty salons, spas, massage therapists, coaching, phone advice, consultation, conference, course, fitness center, yoga class or gym reservations. Our plugin will be helpful if you have one of this professions - doctor, dentists, clinic, medical, photographer, lawyer etc.
+
+== External services ==
+
+This plugin can connect to the third-party services below. Nothing is sent to them unless the site owner turns on the related feature.
+
+= PayPal (payments) =
+
+Used to take payment for a reservation when PayPal is enabled in the Payment settings of a theme.
+
+* When a visitor chooses "Pay with PayPal", the visitor's browser is sent to PayPal (https://www.paypal.com/cgi-bin/webscr, or https://www.sandbox.paypal.com/webscr in sandbox mode) with: the site owner's PayPal e-mail address, the calendar name, the reservation total, currency and tax rate, and the site's return, notification and cancel addresses (these contain the reservation ID, calendar ID and theme ID, and the WordPress user ID if the visitor is logged in). The visitor then enters the payment details on PayPal.
+* After a payment, PayPal sends a payment notification (IPN) to the site. To confirm that it is genuine, the plugin sends the notification back unchanged to PayPal (https://ipnpb.paypal.com/cgi-bin/webscr, or https://ipnpb.sandbox.paypal.com/cgi-bin/webscr in sandbox mode). The notification contains the payer's name, e-mail address, postal address and the transaction details.
+
+PayPal User Agreement: https://www.paypal.com/us/legalhub/paypal/useragreement-full
+PayPal Privacy Statement: https://www.paypal.com/us/legalhub/paypal/privacy-full
+
+= Google reCAPTCHA (spam protection) =
+
+Used only when a booking form contains a Google reCAPTCHA field and the reCAPTCHA keys are entered in Global Settings.
+
+* On pages that show such a form, the visitor's browser loads the reCAPTCHA script from https://www.google.com/recaptcha/api.js. Google receives the visitor's IP address, browser information, cookies and interaction data.
+* When the form is submitted, the site sends the visitor's reCAPTCHA answer (a token) and the site's reCAPTCHA secret key to https://www.google.com/recaptcha/api/siteverify to check it.
+
+Google Terms of Service: https://policies.google.com/terms
+Google Privacy Policy: https://policies.google.com/privacy
 
 == Installation ==
 
@@ -1220,6 +1244,21 @@ Yes dear users, you need to pay only one time for our pro version.
 = 3.2.36 =
 
 * security improved.
+
+= 3.3.0 =
+
+* Security: a reservation can no longer be viewed or changed by other visitors. Changing an existing reservation or its status now requires a user who can manage reservations.
+* Security: PayPal payment notifications are now verified with PayPal (receiver, currency and amount must match the reservation). This also makes PayPal notifications work again, so paid reservations are marked as paid.
+* Security: the PayPal cancel link is signed.
+* Security: file uploads are accepted only for upload fields of the form, with the extensions and size set for the field. SVG and RAW files are no longer accepted. Uploaded files get unique names. If your site used an upload field before this version, please check the wp-content/uploads/booking_calendar folder and delete any .svg, .raw, .xml or .php.* (for example name.php.jpg) files you do not recognise. The empty index.html file in this folder is created by the plugin and must stay.
+* Security: the reservation month view is available only to users who can manage reservations.
+* Security: the server checks the price, item count, booked days and discount of a booking, and the reCAPTCHA answer.
+* Privacy: the Google reCAPTCHA script is loaded only on pages that show a reCAPTCHA field.
+* Security: escaping of booking data, calendar settings and form settings on the front end, in the admin pages and in e-mails.
+* Security: fixed a SQL injection and a reflected XSS in the admin pages, and the reservation export no longer writes a temporary file.
+* Code: resolved the issues reported by the Plugin Check plugin (escaping, sanitizing, prepared SQL queries, WordPress date functions).
+* Tested with WordPress 7.1.
+* Thanks to Samdup Choephel for responsibly reporting the SVG upload vulnerability.
 
 
 == Step by step guide ==

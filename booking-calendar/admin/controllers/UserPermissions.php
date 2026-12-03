@@ -28,7 +28,7 @@ class wpdevart_bc_ControllerUserpermissions {
 	}
 	  	  
 	private function save( $id ){
-		if ( ! isset( $_POST['_wpdevart_bc_nonce'] ) || ! wp_verify_nonce( $_POST['_wpdevart_bc_nonce'], 'save_item' ) ) {
+		if ( ! isset( $_POST['_wpdevart_bc_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_wpdevart_bc_nonce'] ) ), 'save_item' ) ) {
 		   die('Sorry, your nonce did not verify.');
 		}
 		$saved_parametrs = array();
@@ -47,9 +47,8 @@ class wpdevart_bc_ControllerUserpermissions {
 		if ( get_option( $option_name ) !== false ) {
 			update_option( $option_name, $permissions );
 		} else {
-			$deprecated = null;
 			$autoload = 'no';
-			add_option( $option_name, $permissions, $deprecated, $autoload );
+			add_option( $option_name, $permissions, '', $autoload );
 		}
 		$this->view->display_permissions();
 	}

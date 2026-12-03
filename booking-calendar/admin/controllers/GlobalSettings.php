@@ -25,7 +25,7 @@ class wpdevart_bc_ControllerGlobalsettings {
 	}
 
 	private function save() {
-		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce($_POST['_wpdevart_bc_nonce'], 'save_item')) {
+		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['_wpdevart_bc_nonce'])), 'save_item')) {
 			die('Sorry, your nonce did not verify.');
 		}
 		$saved_parametrs = wpdevart_bc_Library::sanitizeAllPost($_POST);

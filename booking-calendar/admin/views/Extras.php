@@ -12,17 +12,17 @@ class wpdevart_bc_ViewExtras {
 		$current_user_info = $current_user_info->roles; 
 		$role = isset($current_user_info[0]) ? $current_user_info[0] : "";
 		$items_nav = $this->model_obj->items_nav();
-		$asc_desc = ((isset($_POST['asc_desc']) && $_POST['asc_desc'] == 'asc') ? 'asc' : 'desc');
-		$res_order_by = (isset($_POST['order_by']) ? sanitize_sql_orderby($_POST['order_by']) :  'id');
+		$asc_desc = ((isset($_POST['asc_desc']) && $_POST['asc_desc'] == 'asc') ? 'asc' : 'desc'); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- display-only sort direction of the capability-restricted Extras admin list; only compared with the literal 'asc', nothing is saved or changed.
+		$res_order_by = (isset($_POST['order_by']) ? sanitize_sql_orderby(wp_unslash($_POST['order_by'])) :  'id'); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- display-only sort column of the capability-restricted Extras admin list (the list query whitelists it in the model); nothing is saved or changed.
 		$res_order_class = 'sorted ' . $asc_desc; ?>
 		<div id="wpdevart_extras_container" class="wpdevart-list-container">
 			<div id="action-buttons" class="div-for-clear">
 				<div class="div-for-clear">
 					<span class="admin_logo"></span>
-					<h1><?php _e('Extras','booking-calendar'); ?> </h1>
+					<h1><?php esc_html_e('Extras','booking-calendar'); ?> </h1>
 				</div>
-				<a href="" onclick="wpdevart_set_value('task','add'); wpdevart_form_submit(event, 'extras_form')" class="action-link"><?php _e('Add Extra','booking-calendar'); ?></a>
-				<a href="" onclick="wpdevart_set_value('task','delete_selected'); wpdevart_form_submit(event, 'extras_form')" class="action-link delete-link"><?php _e('Delete','booking-calendar'); ?></a>
+				<a href="" onclick="wpdevart_set_value('task','add'); wpdevart_form_submit(event, 'extras_form')" class="action-link"><?php esc_html_e('Add Extra','booking-calendar'); ?></a>
+				<a href="" onclick="wpdevart_set_value('task','delete_selected'); wpdevart_form_submit(event, 'extras_form')" class="action-link delete-link"><?php esc_html_e('Delete','booking-calendar'); ?></a>
 			</div>
 			<?php if(isset($error_msg) && $error_msg != "") {
 				$class = "error";
@@ -37,14 +37,14 @@ class wpdevart_bc_ViewExtras {
 					<tr>
 						<thead>
 							<th class="check-column"><input type="checkbox" name="check_all" onclick="check_all_checkboxes(this,'check_for_action');"></th>
-							<th class="small-column"><?php _e('ID','booking-calendar'); ?></th>
-							<th><?php _e('Title','booking-calendar'); ?></th>
+							<th class="small-column"><?php esc_html_e('ID','booking-calendar'); ?></th>
+							<th><?php esc_html_e('Title','booking-calendar'); ?></th>
 							<?php if($role == "administrator"){ ?>
-								<th><?php _e('User','booking-calendar'); ?></th>
+								<th><?php esc_html_e('User','booking-calendar'); ?></th>
 							<?php } ?>	
-							<th class="action-column action-column-duplicate"><?php _e('Duplicate','booking-calendar'); ?></th>
-							<th class="action-column"><?php _e('Edit','booking-calendar'); ?></th>
-							<th class="action-column"><?php _e('Delete','booking-calendar'); ?></th>
+							<th class="action-column action-column-duplicate"><?php esc_html_e('Duplicate','booking-calendar'); ?></th>
+							<th class="action-column"><?php esc_html_e('Edit','booking-calendar'); ?></th>
+							<th class="action-column"><?php esc_html_e('Delete','booking-calendar'); ?></th>
 						</thead>
 					<tr>
 					<?php
@@ -58,9 +58,9 @@ class wpdevart_bc_ViewExtras {
 									 $user_info = get_userdata( $user ); ?>
 									<td><a href="<?php echo esc_url(get_edit_user_link( $user )); ?>"><?php echo ($user_info)? esc_html($user_info->user_login) : ""; ?></a></td>
 								<?php } ?>	
-								<td><a href="<?php echo esc_url(add_query_arg(array( 'page' => 'wpdevart-extras', 'task' => 'duplicate', 'id' => esc_attr($row->id),'_wpdevart_bc_nonce' => wp_create_nonce( 'duplicate_item' ) ), admin_url('admin.php'))); ?>"><?php _e('Duplicate','booking-calendar'); ?></a></td>
-								<td><a href="<?php echo esc_url(add_query_arg(array( 'page' => 'wpdevart-extras', 'task' => 'edit', 'id' => esc_attr($row->id) ), admin_url('admin.php'))); ?>"><?php _e('Edit','booking-calendar'); ?></a></td>
-								<td><a href="" onclick="wpdevart_set_value('task','delete'); wpdevart_set_value('cur_id','<?php echo esc_attr($row->id); ?>'); wpdevart_form_submit(event, 'extras_form')" ><?php _e('Delete','booking-calendar'); ?></a></td>
+								<td><a href="<?php echo esc_url(add_query_arg(array( 'page' => 'wpdevart-extras', 'task' => 'duplicate', 'id' => esc_attr($row->id),'_wpdevart_bc_nonce' => wp_create_nonce( 'duplicate_item' ) ), admin_url('admin.php'))); ?>"><?php esc_html_e('Duplicate','booking-calendar'); ?></a></td>
+								<td><a href="<?php echo esc_url(add_query_arg(array( 'page' => 'wpdevart-extras', 'task' => 'edit', 'id' => esc_attr($row->id) ), admin_url('admin.php'))); ?>"><?php esc_html_e('Edit','booking-calendar'); ?></a></td>
+								<td><a href="" onclick="wpdevart_set_value('task','delete'); wpdevart_set_value('cur_id','<?php echo esc_attr($row->id); ?>'); wpdevart_form_submit(event, 'extras_form')" ><?php esc_html_e('Delete','booking-calendar'); ?></a></td>
 							<tr>
 					<?php	}
 					?>
@@ -171,26 +171,26 @@ class wpdevart_bc_ViewExtras {
 				<span class="admin_logo"></span>
 				<h1>
 					<?php if($id != 0){
-						_e('Edit Extra','booking-calendar');
+						esc_html_e('Edit Extra','booking-calendar');
 					} else {
-						_e('Add Extra','booking-calendar');
+						esc_html_e('Add Extra','booking-calendar');
 					}  ?>
 				</h1>
 				<?php wpdevart_bc_Library::multi_lng();	?>
 			</div>
 			<form action="?page=wpdevart-extras" method="post">
 				<div id="wpdevart_wpdevart-item_title">
-					<span><?php _e('Extra Name','booking-calendar'); ?></span> <input type="text" name="title" value="<?php if(isset($extra_rows->title)) echo esc_attr($extra_rows->title); ?>">
-					<input type="submit" value="<?php _e('Save','booking-calendar'); ?>" class="action-link wpda-input" name="save">
-					<input type="submit" value="<?php _e('Apply','booking-calendar'); ?>" class="action-link wpda-input" name="apply">
+					<span><?php esc_html_e('Extra Name','booking-calendar'); ?></span> <input type="text" name="title" value="<?php if(isset($extra_rows->title)) echo esc_attr($extra_rows->title); ?>">
+					<input type="submit" value="<?php esc_attr_e('Save','booking-calendar'); ?>" class="action-link wpda-input" name="save">
+					<input type="submit" value="<?php esc_attr_e('Apply','booking-calendar'); ?>" class="action-link wpda-input" name="apply">
 					<div id="add_field_container">
-						<div id="add_extra_field" class="action-link" data-max="<?php echo esc_attr($max_id); ?>"><?php _e('Add extra field','booking-calendar'); ?></div>
+						<div id="add_extra_field" class="action-link" data-max="<?php echo esc_attr($max_id); ?>"><?php esc_html_e('Add extra field','booking-calendar'); ?></div>
 					</div>
 				</div>
 				<?php
 				   ?>
 					<div class="wpdevart-item-section"> 
-						<h3><?php _e('Extras fields','booking-calendar'); ?></h3>
+						<h3><?php esc_html_e('Extras fields','booking-calendar'); ?></h3>
 						<div class="wpdevart-item-section-cont">
 							<?php
 							foreach( $wpdevart_extras as $key => $wpdevart_extra ) {

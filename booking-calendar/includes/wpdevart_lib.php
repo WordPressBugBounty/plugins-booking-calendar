@@ -1,10 +1,22 @@
-<?php
+<?php /* phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- queries on this plugin's own custom tables; there is no WordPress API for them. */
 class wpdevart_bc_Library {
 	
 	public function __construct() {
 		
 	}
 	
+	/* True if the current user can open the Reservations page (manage reservations). */
+	public static function can_manage_reservations() {
+		if ( ! is_user_logged_in() ) {
+			return false;
+		}
+		$capability = self::get_capability( 'reservation_page' );
+		if ( empty( $capability ) ) {
+			$capability = 'publish_pages';
+		}
+		return current_user_can( $capability );
+	}
+
 	public static function get_capability( $page ) {
 		$capability = 'publish_pages';
 		if ( get_option( 'wpdevart_permissions' ) !== false ) {
@@ -22,13 +34,13 @@ class wpdevart_bc_Library {
 			<?php if (WPDEVART_PRO != 'extended') {  ?>
 				<div class="wpdevart_plugins_get_pro div-for-clear">
 					<div class="wpdevart_plugins_get_pro_info">
-						<h3><?php  echo $args['title']; ?></h3>
-						<p><?php  echo $args['desc']; ?></p>
+						<h3><?php  echo esc_html($args['title']); ?></h3>
+						<p><?php  echo esc_html($args['desc']); ?></p>
 					</div>
-					<a target="blank" href="<?php echo WPDEVART_PLUGIN_URL; ?>" class="wpdevart_upgrade">Upgrade</a>
+					<a target="blank" href="<?php echo esc_url(WPDEVART_PLUGIN_URL); ?>" class="wpdevart_upgrade">Upgrade</a>
 				</div>
 			<?php } ?>
-			<a target="blank" href="<?php echo wpdevart_booking_support_url; ?>" class="wpdevart_support">Have any Questions? Get quick support!</a>
+			<a target="blank" href="<?php echo esc_url(wpdevart_booking_support_url); ?>" class="wpdevart_support">Have any Questions? Get quick support!</a>
 		</div>
 	<?php
 	}
@@ -110,11 +122,11 @@ class wpdevart_bc_Library {
 	}
 	public static function multi_lng(){
 		?>
-		<div id="multi_lng_button" class="button"><?php _e('Multilingual fields?','booking-calendar'); ?></div>
+		<div id="multi_lng_button" class="button"><?php esc_html_e('Multilingual fields?','booking-calendar'); ?></div>
 		<div id="multi_lng_popup">
 			<div id="multi_lng_popup_container">
-				<div><?php echo  __('If you use multilingual Form, Extra, Notifications, then you need to type translation words instantly from here(not from translation files). Just find the language prefix(code) and add words as it shown in example.','booking-calendar') . '<br>[en]First Name[/en][fr]Prénom[/fr][es]Nombre de pila[/es]'; ?></div>
-				<div><label for='wpdevart_lang'><?php _e('Get prefixes for your languages','booking-calendar'); ?></label><br>
+				<div><?php echo  esc_html__('If you use multilingual Form, Extra, Notifications, then you need to type translation words instantly from here(not from translation files). Just find the language prefix(code) and add words as it shown in example.','booking-calendar') . '<br>[en]First Name[/en][fr]Prénom[/fr][es]Nombre de pila[/es]'; ?></div>
+				<div><label for='wpdevart_lang'><?php esc_html_e('Get prefixes for your languages','booking-calendar'); ?></label><br>
 				<?php wp_dropdown_languages( array('id' => 'wpdevart_lang') ); ?>
 				<span id="lang_prefix">en</span>
 				</div>
@@ -145,10 +157,10 @@ class wpdevart_bc_Library {
 		$msg = ""; 
 		if (isset($args["pro"]) &&  WPDEVART_PRO != "extended") {
 			if (WPDEVART_PRO == "free") {
-				$msg = "<span class='pro_feature' data-pro='" . $args["pro"]  . "'>(" . ucfirst($args["pro"]) . ")</span>";
+				$msg = "<span class='pro_feature' data-pro='" . esc_attr($args["pro"])  . "'>(" . esc_html(ucfirst($args["pro"])) . ")</span>";
 			} 
 			elseif (WPDEVART_PRO == "pro" && $args["pro"] == "extended") {
-				$msg = "<span class='pro_feature' data-pro='" . $args["pro"]  . "'>(" . ucfirst($args["pro"]) . ")</span>";
+				$msg = "<span class='pro_feature' data-pro='" . esc_attr($args["pro"])  . "'>(" . esc_html(ucfirst($args["pro"])) . ")</span>";
 			}
 		}
 		
@@ -170,19 +182,19 @@ class wpdevart_bc_Library {
 	}
 	
 	public static function redirect( $url ) {
-		$url = html_entity_decode($url); ?>
+		$url = esc_url_raw( html_entity_decode( $url ) ); ?>
 		<script>
-		  window.location = '<?php echo $url; ?>';
+		  window.location = <?php echo wp_json_encode( $url ); ?>;
 		</script>
 		<?php exit();
     }
 	
 	public static function get_value($key, $default_value=""){
-		if (isset($_GET[$key])) {
-		  $value = sanitize_text_field($_GET[$key]);
+		if (isset($_GET[$key])) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing value (page/task/id/action/calendar_id/current_date); every state-changing task verifies its nonce in the admin controller before acting.
+		  $value = sanitize_text_field(wp_unslash($_GET[$key])); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing value; state-changing tasks verify their nonce in the admin controller.
 		}
-		elseif (isset($_POST[$key])) {
-		  $value = sanitize_text_field($_POST[$key]);
+		elseif (isset($_POST[$key])) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- read-only routing value (page/task/id/action/calendar_id/current_date); every state-changing task verifies its nonce in the admin controller before acting.
+		  $value = sanitize_text_field(wp_unslash($_POST[$key])); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- read-only routing value; state-changing tasks verify their nonce in the admin controller.
 		}
 		else {
 		  $value = '';
@@ -263,7 +275,7 @@ class wpdevart_bc_Library {
 	  <div class="wpdevart-item-container div-for-clear">
 	      <div class="wpdevart-fild-item-container">
 			  <div class="section-title">
-				 <span class="wpdevart-title"><?php echo $args['title']; ?></span>
+				 <span class="wpdevart-title"><?php echo esc_html($args['title']); ?></span>
 			  </div>
 		  </div>
 	  </div>
@@ -272,13 +284,13 @@ class wpdevart_bc_Library {
 	 
     public static function wpdevart_callback_info($args,$value) {
 	  ?>
-	  <div class="wpdevart-item-container <?php echo isset($args['class']) ? $args['class'] : ""; ?> div-for-clear">
+	  <div class="wpdevart-item-container <?php echo isset($args['class']) ? esc_attr($args['class']) : ""; ?> div-for-clear">
 	      <div class="wpdevart-fild-item-container">
 			  <div class="section-title">
-				 <span class="wpdevart-title"><?php echo $args['title']; ?></span>
+				 <span class="wpdevart-title"><?php echo esc_html($args['title']); ?></span>
 			  </div>
-			  <div class="wpdevart-item-elem-container element-info" id="wpdevart_wrap_<?php echo $args['id']; ?>">
-				<?php echo $args['description']; ?>
+			  <div class="wpdevart-item-elem-container element-info" id="wpdevart_wrap_<?php echo esc_attr($args['id']); ?>">
+				<?php echo wp_kses_post($args['description']); ?>
 			  </div>
 		  </div>
 	  </div>
@@ -288,13 +300,13 @@ class wpdevart_bc_Library {
 	 
     public static function wpdevart_callback_button($args,$value) {
 	  ?>
-	  <div class="wpdevart-item-container <?php echo isset($args['class']) ? $args['class'] : ""; ?> div-for-clear">
+	  <div class="wpdevart-item-container <?php echo isset($args['class']) ? esc_attr($args['class']) : ""; ?> div-for-clear">
 	      <div class="wpdevart-fild-item-container">
 			  <div class="section-title">
-				 <span class="wpdevart-title"><?php echo $args['title']; ?></span>
+				 <span class="wpdevart-title"><?php echo esc_html($args['title']); ?></span>
 			  </div>
-			  <div class="wpdevart-item-elem-container element-info" id="wpdevart_wrap_<?php echo $args['id']; ?>">
-				<a href="<?php echo $args['link']; ?>" class="button"><?php echo $args['button']; ?></a>
+			  <div class="wpdevart-item-elem-container element-info" id="wpdevart_wrap_<?php echo esc_attr($args['id']); ?>">
+				<a href="<?php echo esc_url($args['link']); ?>" class="button"><?php echo esc_html($args['button']); ?></a>
 			  </div>
 		  </div>
 	  </div>
@@ -308,17 +320,17 @@ class wpdevart_bc_Library {
 	  <div class="wpdevart-item-container div-for-clear">
 	      <div class="wpdevart-fild-item-container">
 			  <div class="section-title">
-				 <span class="wpdevart-title"><?php echo $args['title']; ?></span>
-				 <?php  echo self::print_field_pro_message($args); ?>
+				 <span class="wpdevart-title"><?php echo esc_html($args['title']); ?></span>
+				 <?php  echo wp_kses_post(self::print_field_pro_message($args)); ?>
 				 <?php if(isset($args['description']) && $args['description'] != "") { ?>
-					<span class="wpdevart-info-container">?<span class="wpdevart-info"><?php echo $args['description']; ?></span></span>
+					<span class="wpdevart-info-container">?<span class="wpdevart-info"><?php echo wp_kses_post($args['description']); ?></span></span>
 				 <?php } ?>
 			  </div>
-			  <div class="wpdevart-item-elem-container element-color" id="wpdevart_wrap_<?php echo $args['id']; ?>">
+			  <div class="wpdevart-item-elem-container element-color" id="wpdevart_wrap_<?php echo esc_attr($args['id']); ?>">
 			    <?php if (self::is_pro($args)) : ?>
 					<div class="pro-field  overlay"></div>
 				<?php endif; ?>
-				<input type="text" id="<?php echo $args['id']; ?>" name="<?php echo $args['id']; ?>" value="<?php if(!is_array($value)) echo $value; ?>" <?php echo ((isset($args['disabled']) && $args['disabled']==true))? "disabled='disabled'" : ""; ?> class="color <?php echo self::is_pro($args)? "pro-field" : ""; ?>" <?php echo self::is_pro($args) ? "readonly" : ""; ?>>
+				<input type="text" id="<?php echo esc_attr($args['id']); ?>" name="<?php echo esc_attr($args['id']); ?>" value="<?php if(!is_array($value)) echo esc_attr($value); ?>" <?php echo ((isset($args['disabled']) && $args['disabled']==true))? "disabled='disabled'" : ""; ?> class="color <?php echo self::is_pro($args)? "pro-field" : ""; ?>" <?php echo self::is_pro($args) ? "readonly" : ""; ?>>
 			  </div>
 		  </div>
 		  <script  type="text/javascript">
@@ -337,21 +349,21 @@ class wpdevart_bc_Library {
 	  <div class="wpdevart-item-container div-for-clear">
 	      <div class="wpdevart-fild-item-container">
 			  <div class="section-title">
-				 <span class="wpdevart-title"><?php echo $args['title']; ?></span>
-				 <?php  echo self::print_field_pro_message($args); ?>
+				 <span class="wpdevart-title"><?php echo esc_html($args['title']); ?></span>
+				 <?php  echo wp_kses_post(self::print_field_pro_message($args)); ?>
 				 <?php if(isset($args['description']) && $args['description'] != "") { ?>
-					<span class="wpdevart-info-container">?<span class="wpdevart-info"><?php echo $args['description']; ?></span></span>
+					<span class="wpdevart-info-container">?<span class="wpdevart-info"><?php echo wp_kses_post($args['description']); ?></span></span>
 				 <?php } ?>
 			  </div>
-			  <div class="wpdevart-item-elem-container element-color" id="wpdevart_wrap_<?php echo $args['id']; ?>">
-			    <input type="text" class="wp-media-input <?php echo self::is_pro($args) ? "pro-field" : ""; ?>" name="<?php echo $args['id']; ?>" id="<?php echo $args['id']; ?>_input" value="<?php if(!is_array($value)) echo $value; ?>"/>
-			    <input type="button" class="button wp-media-buttons-icon <?php echo self::is_pro($args) ? "pro-field" : ""; ?>" name="<?php echo $args['id']; ?>_button" id="<?php echo $args['id']; ?>" value="<?php _e("Add Image","booking-calendar"); ?>"/>
+			  <div class="wpdevart-item-elem-container element-color" id="wpdevart_wrap_<?php echo esc_attr($args['id']); ?>">
+			    <input type="text" class="wp-media-input <?php echo self::is_pro($args) ? "pro-field" : ""; ?>" name="<?php echo esc_attr($args['id']); ?>" id="<?php echo esc_attr($args['id']); ?>_input" value="<?php if(!is_array($value)) echo esc_attr($value); ?>"/>
+			    <input type="button" class="button wp-media-buttons-icon <?php echo self::is_pro($args) ? "pro-field" : ""; ?>" name="<?php echo esc_attr($args['id']); ?>_button" id="<?php echo esc_attr($args['id']); ?>" value="<?php esc_attr_e("Add Image","booking-calendar"); ?>"/>
 				
 			  </div>
 		  </div>
 		  <script  type="text/javascript">
 			 jQuery(document).ready(function() {
-			   jQuery('#<?php echo $args['id']; ?>').click(function(e) {
+			   jQuery('#<?php echo esc_js($args['id']); ?>').click(function(e) {
 					var imageUrl = "";
 					media_uploader = wp.media({
 						frame:    "post", 
@@ -361,7 +373,7 @@ class wpdevart_bc_Library {
 
 					media_uploader.on("insert", function(){
 						var uploaded_image = media_uploader.state().get('selection').first().attributes.url;
-						jQuery('#<?php echo $args['id']; ?>_input').val(uploaded_image);
+						jQuery('#<?php echo esc_js($args['id']); ?>_input').val(uploaded_image);
 					});	
 					media_uploader.open();
 				});
@@ -377,32 +389,32 @@ class wpdevart_bc_Library {
 	  <div class="wpdevart-item-container div-for-clear">
 	      <div class="wpdevart-fild-item-container">
 			  <div class="section-title">
-				 <span class="wpdevart-title"><?php echo $args['title']; ?></span>
-				 <?php  echo self::print_field_pro_message($args); ?>
+				 <span class="wpdevart-title"><?php echo esc_html($args['title']); ?></span>
+				 <?php  echo wp_kses_post(self::print_field_pro_message($args)); ?>
 				 <?php if(isset($args['description']) && $args['description'] != "") { ?>
-					<span class="wpdevart-info-container">?<span class="wpdevart-info"><?php echo $args['description']; ?></span></span>
+					<span class="wpdevart-info-container">?<span class="wpdevart-info"><?php echo wp_kses_post($args['description']); ?></span></span>
 				 <?php } ?>
 			  </div>
-			  <div class="wpdevart-item-elem-container element-checkbox" id="wpdevart_wrap_<?php echo $args['id']; ?>">
+			  <div class="wpdevart-item-elem-container element-checkbox" id="wpdevart_wrap_<?php echo esc_attr($args['id']); ?>">
 			    <div class="stylesh-select">
 				<?php if(isset($args['currency']) && $args['currency'] === true) { ?>
-					<select id="<?php echo $args['id']; ?>" name="<?php echo $args['id']; ?>" <?php echo (isset($args['onchange'])? 'onchange="'.$args['onchange'].'"' : '' ); ?> <?php echo self::is_pro($args) ? "class='pro-field'" : ""; ?>>
+					<select id="<?php echo esc_attr($args['id']); ?>" name="<?php echo esc_attr($args['id']); ?>" <?php echo (isset($args['onchange'])? 'onchange="'.esc_attr($args['onchange']).'"' : '' ); ?> <?php echo self::is_pro($args) ? "class='pro-field'" : ""; ?>>
 					<?php
 					foreach ($args['valid_options'] as $valid_option) { ?>
-						<option value='<?php echo $valid_option['code']; ?>' <?php echo selected($value,$valid_option['code']); ?>><?php echo $valid_option['name']. ' - ' .$valid_option['simbol']; ?></option>
+						<option value='<?php echo esc_attr($valid_option['code']); ?>' <?php echo selected($value,$valid_option['code']); ?>><?php echo esc_html($valid_option['name']. ' - ' .$valid_option['simbol']); ?></option>
 					<?php  } ?>
 					</select>
 				<?php } else { ?>
-					<select id="<?php echo $args['id']; ?>" name="<?php echo $args['id']; ?>" <?php echo (isset($args['onchange'])? 'onchange="'.$args['onchange'].'"' : '' ); ?> <?php echo self::is_pro($args) ? "class='pro-field'" : ""; ?>>
+					<select id="<?php echo esc_attr($args['id']); ?>" name="<?php echo esc_attr($args['id']); ?>" <?php echo (isset($args['onchange'])? 'onchange="'.esc_attr($args['onchange']).'"' : '' ); ?> <?php echo self::is_pro($args) ? "class='pro-field'" : ""; ?>>
 					<?php
 					foreach ($args['valid_options'] as $key => $valid_option) { ?>
-						<option value='<?php echo $key; ?>' <?php echo selected($value,$key); ?>><?php echo $valid_option; ?></option>
+						<option value='<?php echo esc_attr($key); ?>' <?php echo selected($value,$key); ?>><?php echo esc_html($valid_option); ?></option>
 					<?php  } ?>
 					</select>	
 				<?php } ?>
 			    </div>
 				<?php if($args['id'] == "theme_id" && count($args['valid_options']) == 0){ ?>
-					<p style="color: #e20404;margin: 0;font-weight: bold;"><?php _e('Add Theme','booking-calendar'); ?></p>
+					<p style="color: #e20404;margin: 0;font-weight: bold;"><?php esc_html_e('Add Theme','booking-calendar'); ?></p>
 				<?php } ?>
 			  </div>
 		  </div>
@@ -416,21 +428,21 @@ class wpdevart_bc_Library {
 	   <div class="wpdevart-item-container div-for-clear">
 	      <div class="wpdevart-fild-item-container">
 			  <div class="section-title">
-				 <span class="wpdevart-title"><?php echo $args['title']; ?></span>
-				 <?php  echo self::print_field_pro_message($args); ?>
+				 <span class="wpdevart-title"><?php echo esc_html($args['title']); ?></span>
+				 <?php  echo wp_kses_post(self::print_field_pro_message($args)); ?>
 				 <?php if(isset($args['description']) && $args['description'] != "") { ?>
-					<span class="wpdevart-info-container">?<span class="wpdevart-info"><?php echo $args['description']; ?></span></span>
+					<span class="wpdevart-info-container">?<span class="wpdevart-info"><?php echo wp_kses_post($args['description']); ?></span></span>
 				 <?php } ?>
 			  </div>
-			  <div class="wpdevart-item-elem-container element-checkbox stylesh-checkbox" id="wpdevart_wrap_<?php echo $args['id']; ?>">
+			  <div class="wpdevart-item-elem-container element-checkbox stylesh-checkbox" id="wpdevart_wrap_<?php echo esc_attr($args['id']); ?>">
 				<?php
 				if (isset($args['valid_options']) && $args['valid_options']!='') {
 					foreach ($args['valid_options'] as $key => $valid_option) { ?>
-						<input type='checkbox' id='checkbox_<?php echo $key; ?>' value='<?php echo $key; ?>' name='<?php echo $args['id'].'[]'; ?>' <?php echo checked(in_array($key,$value)); ?> class='multi-checkbox  <?php echo self::is_pro($args) ? "pro-field" : ""; ?>'><label for='checkbox_<?php echo $key; ?>'><?php echo $valid_option; ?></label>
+						<input type='checkbox' id='checkbox_<?php echo esc_attr($key); ?>' value='<?php echo esc_attr($key); ?>' name='<?php echo esc_attr($args['id'].'[]'); ?>' <?php echo checked(in_array($key,$value)); ?> class='multi-checkbox  <?php echo self::is_pro($args) ? "pro-field" : ""; ?>'><label for='checkbox_<?php echo esc_attr($key); ?>'><?php echo esc_html($valid_option); ?></label>
 					<?php }  
 				 } else {  ?>
-					<input type='checkbox' id='<?php echo $args['id']; ?>' name='<?php echo $args['id']; ?>' <?php echo checked($value,'on'); ?> <?php echo self::is_pro($args) ? "class='pro-field'" : ""; ?>>
-					<label for='<?php echo $args['id']; ?>' class="label_switch"></label>
+					<input type='checkbox' id='<?php echo esc_attr($args['id']); ?>' name='<?php echo esc_attr($args['id']); ?>' <?php echo checked($value,'on'); ?> <?php echo self::is_pro($args) ? "class='pro-field'" : ""; ?>>
+					<label for='<?php echo esc_attr($args['id']); ?>' class="label_switch"></label>
 				<?php } ?>
 			  </div>
 		  </div>
@@ -443,17 +455,17 @@ class wpdevart_bc_Library {
 	<div class="wpdevart-item-container div-for-clear">
 	    <div class="wpdevart-fild-item-container">
 			  <div class="section-title">
-				 <span class="wpdevart-title"><?php echo $args['title']; ?></span>
-				 <?php  echo self::print_field_pro_message($args); ?>
+				 <span class="wpdevart-title"><?php echo esc_html($args['title']); ?></span>
+				 <?php  echo wp_kses_post(self::print_field_pro_message($args)); ?>
 				 <?php if(isset($args['description']) && $args['description'] != "") { ?>
-					<span class="wpdevart-info-container">?<span class="wpdevart-info"><?php echo $args['description']; ?></span></span>
+					<span class="wpdevart-info-container">?<span class="wpdevart-info"><?php echo wp_kses_post($args['description']); ?></span></span>
 				 <?php } ?>
 			  </div>
-			  <div class="wpdevart-item-elem-container element-radio" id="wpdevart_wrap_<?php echo $args['id']; ?>">
+			  <div class="wpdevart-item-elem-container element-radio" id="wpdevart_wrap_<?php echo esc_attr($args['id']); ?>">
 				<?php
 				if (isset($args['valid_options']) && $args['valid_options']!='') {
 					foreach ($args['valid_options'] as $key => $valid_option) { ?>
-						<input type='radio' id='radio_<?php echo $key; ?>' value='<?php echo $key; ?>' name='<?php echo $args['id']; ?>' <?php checked($value,$key); ?> <?php echo self::is_pro($args) ? "class='pro-field'" : ""; ?>><label for='radio_<?php echo $key; ?>'><?php echo $valid_option; ?></label>
+						<input type='radio' id='radio_<?php echo esc_attr($key); ?>' value='<?php echo esc_attr($key); ?>' name='<?php echo esc_attr($args['id']); ?>' <?php checked($value,$key); ?> <?php echo self::is_pro($args) ? "class='pro-field'" : ""; ?>><label for='radio_<?php echo esc_attr($key); ?>'><?php echo esc_html($valid_option); ?></label>
 					<?php }  
 				}  ?>
 			  </div>
@@ -470,15 +482,15 @@ class wpdevart_bc_Library {
 	  ?>
 	  <div class="wpdevart-item-container div-for-clear">
 	      <div class="wpdevart-fild-item-container">
-			  <div class="section-title" id="label_<?php echo $args['id']; ?>" >
-				 <span class="wpdevart-title"><?php echo $args['title']; ?></span>
-				 <?php  echo self::print_field_pro_message($args); ?>
+			  <div class="section-title" id="label_<?php echo esc_attr($args['id']); ?>" >
+				 <span class="wpdevart-title"><?php echo esc_html($args['title']); ?></span>
+				 <?php  echo wp_kses_post(self::print_field_pro_message($args)); ?>
 				 <?php if(isset($args['description']) && $args['description'] != "") { ?>
-					<span class="wpdevart-info-container">?<span class="wpdevart-info"><?php echo $args['description']; ?></span></span>
+					<span class="wpdevart-info-container">?<span class="wpdevart-info"><?php echo wp_kses_post($args['description']); ?></span></span>
 				 <?php } ?>
 			  </div>
-			  <div class="wpdevart-item-elem-container element-radio div-for-clear" id="wpdevart_wrap_<?php echo $args['id']; ?>">
-				<input type="text" id="<?php echo $args['id']; ?>" name="<?php echo $args['id']; ?>" value="<?php if(!is_array($value) && $value != "0") echo htmlspecialchars(stripslashes($value)); ?>" <?php echo ((isset($args['readonly']) && $args['readonly']==true))? "readonly" : ""; ?> <?php echo (isset($args['width']) && $args['width'])? 'style="width:'.$args['width'].'px"': ""; ?> <?php echo self::is_pro($args) ? "class='pro-field' readonly" : ""; ?>>
+			  <div class="wpdevart-item-elem-container element-radio div-for-clear" id="wpdevart_wrap_<?php echo esc_attr($args['id']); ?>">
+				<input type="text" id="<?php echo esc_attr($args['id']); ?>" name="<?php echo esc_attr($args['id']); ?>" value="<?php if(!is_array($value) && $value != "0") echo esc_attr(htmlspecialchars(stripslashes($value))); ?>" <?php echo ((isset($args['readonly']) && $args['readonly']==true))? "readonly" : ""; ?> <?php echo (isset($args['width']) && $args['width'])? 'style="width:'.esc_attr($args['width']).'px"': ""; ?> <?php echo self::is_pro($args) ? "class='pro-field' readonly" : ""; ?>>
 			  </div>
 		  </div>
 	  </div>
@@ -491,21 +503,21 @@ class wpdevart_bc_Library {
 	   <div class="wpdevart-item-container div-for-clear">
 	      <div class="wpdevart-fild-item-container">
 			  <div class="section-title">
-				 <span class="wpdevart-title"><?php echo $args['title']; ?>
-				 <?php  echo self::print_field_pro_message($args); ?>
+				 <span class="wpdevart-title"><?php echo esc_html($args['title']); ?>
+				 <?php  echo wp_kses_post(self::print_field_pro_message($args)); ?>
 				 <?php if(isset($args['required']) && $args['required'] == "on"){ ?>
 				    <span class="wpdevart-required">*</span> 
 				 <?php } ?>
 				 </span>
 				 <?php if(isset($args['description']) && $args['description'] != "") { ?>
-					<span class="wpdevart-info-container">?<span class="wpdevart-info"><?php echo $args['description']; ?></span></span>
+					<span class="wpdevart-info-container">?<span class="wpdevart-info"><?php echo wp_kses_post($args['description']); ?></span></span>
 				 <?php } ?>
 			  </div>
-			  <div class="wpdevart-item-elem-container element-radio" id="wpdevart_wrap_<?php echo $args['id']; ?>">
+			  <div class="wpdevart-item-elem-container element-radio" id="wpdevart_wrap_<?php echo esc_attr($args['id']); ?>">
 			    <?php if(isset($args['wp_editor']) && $args['wp_editor'] && user_can_richedit()) {
 					wp_editor(((!is_array($value))? $value : ""), $args['id'], array('teeny' => FALSE, 'textarea_name' => $args['id'], 'media_buttons' => FALSE, 'textarea_rows' => 5));
 				} else { ?>
-					<textarea id="<?php echo $args['id']; ?>" name="<?php echo $args['id']; ?>" <?php echo self::is_pro($args) ? "class='pro-field' readonly" : ""; ?>><?php if(!is_array($value) && $value != "") echo $value; ?></textarea>
+					<textarea id="<?php echo esc_attr($args['id']); ?>" name="<?php echo esc_attr($args['id']); ?>" <?php echo self::is_pro($args) ? "class='pro-field' readonly" : ""; ?>><?php if(!is_array($value) && $value != "") echo esc_html($value); ?></textarea>
 				<?php } ?>
 			  </div>
 		  </div>
@@ -519,35 +531,35 @@ class wpdevart_bc_Library {
 	  <div class="wpdevart-item-container div-for-clear">
 	    <div class="wpdevart-fild-item-container"> 
 	      <div class="section-title">
-		     <span class="wpdevart-title"><?php echo $args['title']; ?></span>
-			 <?php  echo self::print_field_pro_message($args); ?>
+		     <span class="wpdevart-title"><?php echo esc_html($args['title']); ?></span>
+			 <?php  echo wp_kses_post(self::print_field_pro_message($args)); ?>
 			 <?php if(isset($args['description']) && $args['description'] != "") { ?>
-				<span class="wpdevart-info-container">?<span class="wpdevart-info"><?php echo $args['description']; ?></span></span>
+				<span class="wpdevart-info-container">?<span class="wpdevart-info"><?php echo wp_kses_post($args['description']); ?></span></span>
 			 <?php } ?>
 		  </div>
-		  <div class="wpdevart-item-elem-container element-checkbox-enable stylesh-checkbox" id="wpdevart_wrap_<?php echo $args['id']; ?>">
-			  <input type="checkbox" class="checkbox <?php echo self::is_pro($args) ? 'pro-field' : ""; ?>" name="<?php echo $args['id']; ?>" id="<?php echo $args['id'] ?>" <?php checked($value,'on'); ?>>
-			  <label for='<?php echo $args['id']; ?>' class="label_switch"></label>
+		  <div class="wpdevart-item-elem-container element-checkbox-enable stylesh-checkbox" id="wpdevart_wrap_<?php echo esc_attr($args['id']); ?>">
+			  <input type="checkbox" class="checkbox <?php echo self::is_pro($args) ? 'pro-field' : ""; ?>" name="<?php echo esc_attr($args['id']); ?>" id="<?php echo esc_attr($args['id']) ?>" <?php checked($value,'on'); ?>>
+			  <label for='<?php echo esc_attr($args['id']); ?>' class="label_switch"></label>
 		  </div>
 		</div>
 	  </div>
 		  <script>
 		  jQuery(document).ready(function () {
 
-			var wpdevart_element_<?php echo $args["id"]; ?> = {
-			  id : "<?php echo $args["id"]; ?>",
+			var wpdevart_element_<?php echo esc_js($args["id"]); ?> = {
+			  id : "<?php echo esc_js($args["id"]); ?>",
 			  enable : [
 				<?php
 				foreach ($args['enable'] as $enable) :
-				echo "'". $enable ."', ";
+				echo "'". esc_js($enable) ."', ";
 				endforeach; 
 				?>        
 				],
 			  disable : "<?php echo (isset($args["enable_type"]) && $args["enable_type"] == 0) ? 1 : 0; ?>"
 			};
-			wpdevart_elements.checkbox_enable(wpdevart_element_<?php echo $args["id"]; ?>);
-			jQuery('#<?php echo $args["id"]; ?>').on( "click", function() {
-			  wpdevart_elements.checkbox_enable(wpdevart_element_<?php echo $args["id"]; ?>);
+			wpdevart_elements.checkbox_enable(wpdevart_element_<?php echo esc_js($args["id"]); ?>);
+			jQuery('#<?php echo esc_js($args["id"]); ?>').on( "click", function() {
+			  wpdevart_elements.checkbox_enable(wpdevart_element_<?php echo esc_js($args["id"]); ?>);
 			});
 
 		  });
@@ -560,17 +572,17 @@ class wpdevart_bc_Library {
 	  <div class="wpdevart-item-container div-for-clear">
 	    <div class="wpdevart-fild-item-container">
 	      <div class="section-title">
-		     <span class="wpdevart-title"><?php echo $args['title']; ?></span>
-			 <?php  echo self::print_field_pro_message($args); ?>
+		     <span class="wpdevart-title"><?php echo esc_html($args['title']); ?></span>
+			 <?php  echo wp_kses_post(self::print_field_pro_message($args)); ?>
 			 <?php if(isset($args['description']) && $args['description'] != "") { ?>
-				<span class="wpdevart-info-container">?<span class="wpdevart-info"><?php echo $args['description']; ?></span></span>
+				<span class="wpdevart-info-container">?<span class="wpdevart-info"><?php echo wp_kses_post($args['description']); ?></span></span>
 			 <?php } ?>
 		  </div>
-		  <div class="wpdevart-item-elem-container element-radio-enable" id="wpdevart_wrap_<?php echo $args['id']; ?>">
+		  <div class="wpdevart-item-elem-container element-radio-enable" id="wpdevart_wrap_<?php echo esc_attr($args['id']); ?>">
 			<?php
 			if (isset($args['valid_options']) && $args['valid_options']!='') {
 				foreach ($args['valid_options'] as $key => $valid_option) { ?>
-					<input type='radio' id='radio_<?php echo $key; ?>' value='<?php echo $key; ?>' name='<?php echo $args['id']; ?>' <?php echo checked($value,$key); ?> <?php echo self::is_pro($args) ? "class='pro-field'" : ""; ?>><label for='radio_<?php echo $key; ?>'><?php echo $valid_option; ?></label>
+					<input type='radio' id='radio_<?php echo esc_attr($key); ?>' value='<?php echo esc_attr($key); ?>' name='<?php echo esc_attr($args['id']); ?>' <?php echo checked($value,$key); ?> <?php echo self::is_pro($args) ? "class='pro-field'" : ""; ?>><label for='radio_<?php echo esc_attr($key); ?>'><?php echo esc_html($valid_option); ?></label>
 				<?php }  
 			}
 			?>
@@ -580,18 +592,18 @@ class wpdevart_bc_Library {
 		  <script>
 		  jQuery(document).ready(function () {
 
-			var wpdevart_element_<?php echo $args["id"]; ?> = {
-			  id : "<?php echo $args["id"]; ?>",
+			var wpdevart_element_<?php echo esc_js($args["id"]); ?> = {
+			  id : "<?php echo esc_js($args["id"]); ?>",
 			  enable : [
 				<?php
 				foreach ($args['enable'] as $key => $value) {
-					echo "{key: '" . $key ."', val: [" ; 
+					echo "{key: '" . esc_js($key) ."', val: [" ; 
 					if(is_array($value)) {
 						foreach ($value as $item){
-							echo "'".$item."',";
+							echo "'".esc_js($item)."',";
 						} 
 					} else {
-						echo "'".$value."',";
+						echo "'".esc_js($value)."',";
 					}
 					echo "]},";
 				}  
@@ -599,9 +611,9 @@ class wpdevart_bc_Library {
 				]
 			};
 			
-			wpdevart_elements.radio_enable(wpdevart_element_<?php echo $args["id"]; ?>);
-			jQuery('input[type=radio][name="<?php echo $args['id']; ?>"]').on( "change", function() {
-			  wpdevart_elements.radio_enable(wpdevart_element_<?php echo $args["id"]; ?>);
+			wpdevart_elements.radio_enable(wpdevart_element_<?php echo esc_js($args["id"]); ?>);
+			jQuery('input[type=radio][name="<?php echo esc_js($args['id']); ?>"]').on( "change", function() {
+			  wpdevart_elements.radio_enable(wpdevart_element_<?php echo esc_js($args["id"]); ?>);
 			});
 
 		  });
@@ -611,7 +623,7 @@ class wpdevart_bc_Library {
 
     public static function wpdevart_callback_hidden($args,$value) {
 	  ?>
-	  <input type="hidden" name="<?php echo $args["id"]; ?>" id="<?php echo $args["id"]; ?>" value="<?php echo esc_html($args["default"]); ?>">
+	  <input type="hidden" name="<?php echo esc_attr($args["id"]); ?>" id="<?php echo esc_attr($args["id"]); ?>" value="<?php echo esc_html($args["default"]); ?>">
 	  <?php
 	}
 	
@@ -622,35 +634,35 @@ class wpdevart_bc_Library {
 	  <div class="wpdevart-item-container div-for-clear">
 	    <div class="wpdevart-fild-item-container">
 	      <div class="section-title">
-		     <span class="wpdevart-title"><?php echo $args['title']; ?></span>
-			 <?php  echo self::print_field_pro_message($args); ?>
+		     <span class="wpdevart-title"><?php echo esc_html($args['title']); ?></span>
+			 <?php  echo wp_kses_post(self::print_field_pro_message($args)); ?>
 			 <?php if(isset($args['description']) && $args['description'] != "") { ?>
-				<span class="wpdevart-info-container">?<span class="wpdevart-info"><?php echo $args['description']; ?></span></span>
+				<span class="wpdevart-info-container">?<span class="wpdevart-info"><?php echo wp_kses_post($args['description']); ?></span></span>
 			 <?php } ?>
 		  </div>
-		  <div class="wpdevart-item-elem-container element-sale-conditions" id="wpdevart_wrap_<?php echo $args['id']; ?>">
-			<span class="add_hour <?php echo self::is_pro($args) ? "pro-field" : ""; ?>"  onclick="add_conditions(this,'<?php echo $args['id']; ?>','<?php echo $placeholder; ?>','<?php _e("Percent","booking-calendar"); ?>');"><?php _e("Add Conditions","booking-calendar"); ?></span> 
+		  <div class="wpdevart-item-elem-container element-sale-conditions" id="wpdevart_wrap_<?php echo esc_attr($args['id']); ?>">
+			<span class="add_hour <?php echo self::is_pro($args) ? "pro-field" : ""; ?>"  onclick="add_conditions(this,'<?php echo esc_js($args['id']); ?>','<?php echo esc_js($placeholder); ?>','<?php echo esc_js(__("Percent","booking-calendar")); ?>');"><?php esc_html_e("Add Conditions","booking-calendar"); ?></span> 
 			<?php
 			if (isset($value['count']) && count($value['count'])) {
 				for($i=0; $i<count($value['count']); $i++) { ?>
 				    <div class="conditions_element div-for-clear">
-						<input type='text' class='short_input' value='<?php echo isset($value['count'][$i]) ? esc_html($value['count'][$i]) : ""; ?>' name='<?php echo $args['id']; ?>[count][]' placeholder="<?php echo $placeholder; ?>">
-						<select name="<?php echo $args['id']; ?>[type][]">
+						<input type='text' class='short_input' value='<?php echo isset($value['count'][$i]) ? esc_html($value['count'][$i]) : ""; ?>' name='<?php echo esc_attr($args['id']); ?>[count][]' placeholder="<?php echo esc_attr($placeholder); ?>">
+						<select name="<?php echo esc_attr($args['id']); ?>[type][]">
 							<option value="percent" <?php selected(isset($value['type'][$i]) && $value['type'][$i] == "percent"); ?>>Percent</option>
 							<option value="price" <?php selected(isset($value['type'][$i]) && $value['type'][$i] == "price"); ?>>Price</option>
 						</select>
-						<input type='text' class='short_input' value='<?php echo isset($value['percent'][$i]) ? esc_html($value['percent'][$i]) : ""; ?>' name='<?php echo $args['id']; ?>[percent][]' placeholder="<?php _e("Percent","booking-calendar"); ?>">
+						<input type='text' class='short_input' value='<?php echo isset($value['percent'][$i]) ? esc_html($value['percent'][$i]) : ""; ?>' name='<?php echo esc_attr($args['id']); ?>[percent][]' placeholder="<?php esc_attr_e("Percent","booking-calendar"); ?>">
 						<span class="delete_hour_item"><i class="fa fa-close"></i></span>
 					</div>
 				<?php }  
 			} else { ?>
 				    <div class="conditions_element div-for-clear">
-						<input type='text' class='short_input' value='' name='<?php echo $args['id']; ?>[count][]' placeholder="<?php echo $placeholder; ?>">
-						<select name="<?php echo $args['id']; ?>[type][]">
+						<input type='text' class='short_input' value='' name='<?php echo esc_attr($args['id']); ?>[count][]' placeholder="<?php echo esc_attr($placeholder); ?>">
+						<select name="<?php echo esc_attr($args['id']); ?>[type][]">
 							<option value="percent" selected="selected">Percent</option>
 							<option value="price">Price</option>
 						</select>
-						<input type='text' class='short_input' value='' name='<?php echo $args['id']; ?>[percent][]' placeholder="<?php _e("Percent","booking-calendar"); ?>">
+						<input type='text' class='short_input' value='' name='<?php echo esc_attr($args['id']); ?>[percent][]' placeholder="<?php esc_attr_e("Percent","booking-calendar"); ?>">
 						<span class="delete_hour_item"><i class="fa fa-close"></i></span>
 					</div>
 				<?php
@@ -668,44 +680,44 @@ class wpdevart_bc_Library {
 	  <div class="wpdevart-item-container div-for-clear">
 	    <div class="wpdevart-fild-item-container">
 	      <div class="section-title">
-		     <span class="wpdevart-title"><?php echo $args['title']; ?></span>
-			 <?php  echo self::print_field_pro_message($args); ?>
+		     <span class="wpdevart-title"><?php echo esc_html($args['title']); ?></span>
+			 <?php  echo wp_kses_post(self::print_field_pro_message($args)); ?>
 			 <?php if(isset($args['description']) && $args['description'] != "") { ?>
-				<span class="wpdevart-info-container">?<span class="wpdevart-info"><?php echo $args['description']; ?></span></span>
+				<span class="wpdevart-info-container">?<span class="wpdevart-info"><?php echo wp_kses_post($args['description']); ?></span></span>
 			 <?php } ?>
 		  </div>
-		  <div class="wpdevart-item-elem-container element-radio-enable" id="wpdevart_wrap_<?php echo $args['id']; ?>">
-			<span class="add_hour <?php echo self::is_pro($args) ? "pro-field" : ""; ?>" onclick="add_hour(this,'<?php echo $args['id']; ?>');"><?php _e("Add Hour","booking-calendar"); ?></span> 
-		    <span class="add_default" onclick="add_default(this,'<?php echo $args['id']; ?>');"><?php _e("Add Default","booking-calendar"); ?></span> 
+		  <div class="wpdevart-item-elem-container element-radio-enable" id="wpdevart_wrap_<?php echo esc_attr($args['id']); ?>">
+			<span class="add_hour <?php echo self::is_pro($args) ? "pro-field" : ""; ?>" onclick="add_hour(this,'<?php echo esc_js($args['id']); ?>');"><?php esc_html_e("Add Hour","booking-calendar"); ?></span> 
+		    <span class="add_default" onclick="add_default(this,'<?php echo esc_js($args['id']); ?>');"><?php esc_html_e("Add Default","booking-calendar"); ?></span> 
 			<?php
 			if (isset($value['hour_value']) && count($value['hour_value'])) {
 				for($i=0; $i<count($value['hour_value']); $i++) { ?>
 				    <div class="hour_element div-for-clear">
-						<input type='text' class='hour_value short_input' value='<?php echo isset($value['hour_value'][$i]) ? esc_html($value['hour_value'][$i]) : ""; ?>' name='<?php echo $args['id']; ?>[hour_value][]' placeholder="<?php _e("Hour","booking-calendar"); ?>">
-						<input type='text' class='hour_price short_input' value='<?php echo isset($value['hour_price'][$i]) ? esc_html($value['hour_price'][$i]) : ""; ?>' name='<?php echo $args['id']; ?>[hour_price][]' placeholder="<?php _e("Price","booking-calendar"); ?>">
-						<input type='text' class='hours_marked_price short_input' value='<?php echo isset($value['hours_marked_price'][$i]) ? esc_html($value['hours_marked_price'][$i]) : ""; ?>' name='<?php echo $args['id']; ?>[hours_marked_price][]' placeholder="<?php _e("Marked Price","booking-calendar"); ?>">
-						<select name='<?php echo $args['id']; ?>[hours_availability][]' class="half_input">
-						   <option value="available" <?php selected(isset($value['hour_price'][$i]) && $value['hour_price'][$i] == "available"); ?>><?php _e("Available","booking-calendar"); ?></option>
-						   <option value="booked" <?php selected(isset($value['hour_price'][$i]) && $value['hour_price'][$i] == "booked"); ?>><?php _e("Booked","booking-calendar"); ?></option>
-						   <option value="unavailable" <?php selected(isset($value['hour_price'][$i]) && $value['hour_price'][$i] == "unavailable"); ?>><?php _e("Unavailable","booking-calendar"); ?></option>
+						<input type='text' class='hour_value short_input' value='<?php echo isset($value['hour_value'][$i]) ? esc_html($value['hour_value'][$i]) : ""; ?>' name='<?php echo esc_attr($args['id']); ?>[hour_value][]' placeholder="<?php esc_attr_e("Hour","booking-calendar"); ?>">
+						<input type='text' class='hour_price short_input' value='<?php echo isset($value['hour_price'][$i]) ? esc_html($value['hour_price'][$i]) : ""; ?>' name='<?php echo esc_attr($args['id']); ?>[hour_price][]' placeholder="<?php esc_attr_e("Price","booking-calendar"); ?>">
+						<input type='text' class='hours_marked_price short_input' value='<?php echo isset($value['hours_marked_price'][$i]) ? esc_html($value['hours_marked_price'][$i]) : ""; ?>' name='<?php echo esc_attr($args['id']); ?>[hours_marked_price][]' placeholder="<?php esc_attr_e("Marked Price","booking-calendar"); ?>">
+						<select name='<?php echo esc_attr($args['id']); ?>[hours_availability][]' class="half_input">
+						   <option value="available" <?php selected(isset($value['hour_price'][$i]) && $value['hour_price'][$i] == "available"); ?>><?php esc_html_e("Available","booking-calendar"); ?></option>
+						   <option value="booked" <?php selected(isset($value['hour_price'][$i]) && $value['hour_price'][$i] == "booked"); ?>><?php esc_html_e("Booked","booking-calendar"); ?></option>
+						   <option value="unavailable" <?php selected(isset($value['hour_price'][$i]) && $value['hour_price'][$i] == "unavailable"); ?>><?php esc_html_e("Unavailable","booking-calendar"); ?></option>
 						</select>
-						<input type='text' class='hours_number_availability half_input' value='<?php echo isset($value['hours_number_availability'][$i]) ? esc_html($value['hours_number_availability'][$i]) : ""; ?>' name='<?php echo $args['id']; ?>[hours_number_availability][]' placeholder="<?php _e("Number Availabile","booking-calendar"); ?>">
-						<input type='text' class='hour_info full_input' value='<?php echo isset($value['hour_info'][$i]) ? esc_html($value['hour_info'][$i]) : ""; ?>' name='<?php echo $args['id']; ?>[hour_info][]' placeholder="<?php _e("Hour Information","booking-calendar"); ?>">
+						<input type='text' class='hours_number_availability half_input' value='<?php echo isset($value['hours_number_availability'][$i]) ? esc_html($value['hours_number_availability'][$i]) : ""; ?>' name='<?php echo esc_attr($args['id']); ?>[hours_number_availability][]' placeholder="<?php esc_attr_e("Number Availabile","booking-calendar"); ?>">
+						<input type='text' class='hour_info full_input' value='<?php echo isset($value['hour_info'][$i]) ? esc_html($value['hour_info'][$i]) : ""; ?>' name='<?php echo esc_attr($args['id']); ?>[hour_info][]' placeholder="<?php esc_attr_e("Hour Information","booking-calendar"); ?>">
 						<span class="delete_hour_item"><i class="fa fa-close"></i></span>
 					</div>
 				<?php }  
 			} else { ?>
 				    <div class="hour_element div-for-clear">
-						<input type='text' class='hour_value short_input' value='' name='<?php echo $args['id']; ?>[hour_value][]' placeholder="<?php _e("Hour","booking-calendar"); ?>">
-						<input type='text' class='hour_price short_input' value='' name='<?php echo $args['id']; ?>[hour_price][]' placeholder="<?php _e("Price","booking-calendar"); ?>">
-						<input type='text' class='hours_marked_price short_input' value='' name='<?php echo $args['id']; ?>[hours_marked_price][]' placeholder="<?php _e("Marked Price","booking-calendar"); ?>">
-						<select name='<?php echo $args['id']; ?>[hours_availability][]' class="half_input">
-						   <option value="available"><?php _e("Available","booking-calendar"); ?></option>
-						   <option value="booked"><?php _e("Booked","booking-calendar"); ?></option>
-						   <option value="unavailable"><?php _e("Unavailable","booking-calendar"); ?></option>
+						<input type='text' class='hour_value short_input' value='' name='<?php echo esc_attr($args['id']); ?>[hour_value][]' placeholder="<?php esc_attr_e("Hour","booking-calendar"); ?>">
+						<input type='text' class='hour_price short_input' value='' name='<?php echo esc_attr($args['id']); ?>[hour_price][]' placeholder="<?php esc_attr_e("Price","booking-calendar"); ?>">
+						<input type='text' class='hours_marked_price short_input' value='' name='<?php echo esc_attr($args['id']); ?>[hours_marked_price][]' placeholder="<?php esc_attr_e("Marked Price","booking-calendar"); ?>">
+						<select name='<?php echo esc_attr($args['id']); ?>[hours_availability][]' class="half_input">
+						   <option value="available"><?php esc_html_e("Available","booking-calendar"); ?></option>
+						   <option value="booked"><?php esc_html_e("Booked","booking-calendar"); ?></option>
+						   <option value="unavailable"><?php esc_html_e("Unavailable","booking-calendar"); ?></option>
 						</select>
-						<input type='text' class='hours_number_availability half_input' value='' name='<?php echo $args['id']; ?>[hours_number_availability][]' placeholder="<?php _e("Number Availabile","booking-calendar"); ?>">
-						<input type='text' class='hour_info full_input' value='' name='<?php echo $args['id']; ?>[hour_info][]' placeholder="<?php _e("Hour Information","booking-calendar"); ?>">
+						<input type='text' class='hours_number_availability half_input' value='' name='<?php echo esc_attr($args['id']); ?>[hours_number_availability][]' placeholder="<?php esc_attr_e("Number Availabile","booking-calendar"); ?>">
+						<input type='text' class='hour_info full_input' value='' name='<?php echo esc_attr($args['id']); ?>[hour_info][]' placeholder="<?php esc_attr_e("Hour Information","booking-calendar"); ?>">
 						<span class="delete_hour_item"><i class="fa fa-close"></i></span>
 					</div>
 				<?php
@@ -730,12 +742,12 @@ class wpdevart_bc_Library {
 	  <div class="wpdevart-item-container wpdevart-item-parent-container div-for-clear">
 	      <div class="wpdevart-fild-item-container">
 			  <div class="section-title">
-				 <span class="section-title-txt"><?php echo $args['label']; ?></span><span class="wpdevart-required"><?php if(isset($value['required']) && $value['required'] == 'on') echo "*"; ?></span>
+				 <span class="section-title-txt"><?php echo esc_html($args['label']); ?></span><span class="wpdevart-required"><?php if(isset($value['required']) && $value['required'] == 'on') echo "*"; ?></span>
 			  </div>
-			  <div class="wpdevart-item-elem-container element-checkbox" id="wpdevart_wrap_<?php echo $args['name']; ?>">
-				<select id="<?php echo $args['name']; ?>" name="<?php echo $args['name']; ?>" disabled="disabled">
+			  <div class="wpdevart-item-elem-container element-checkbox" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
+				<select id="<?php echo esc_attr($args['name']); ?>" name="<?php echo esc_attr($args['name']); ?>" disabled="disabled">
 				<?php foreach ($args['valid_options'] as $key => $valid_option) { ?>
-					<option value='<?php echo $key; ?>' <?php echo selected($value,$key); ?>><?php echo $valid_option; ?></option>
+					<option value='<?php echo esc_attr($key); ?>' <?php echo selected($value,$key); ?>><?php echo esc_html($valid_option); ?></option>
 				<?php  } ?>
 				</select>
 				<div class="drag-form-fild"><i class="fa fa-arrows-v" ></i>
@@ -747,34 +759,34 @@ class wpdevart_bc_Library {
 			  </div>
 		  </div>
 		  <div class="form-fild-options">
-			<input type="hidden" name='<?php echo $args['name']; ?>[type]' value="<?php echo esc_html($args['type']); ?>">
-			<input type="hidden" name='<?php echo $args['name']; ?>[name]' value="<?php echo esc_html($args['name']); ?>">
+			<input type="hidden" name='<?php echo esc_attr($args['name']); ?>[type]' value="<?php echo esc_html($args['type']); ?>">
+			<input type="hidden" name='<?php echo esc_attr($args['name']); ?>[name]' value="<?php echo esc_html($args['name']); ?>">
 			<div class="wpdevart-item-container div-for-clear">
-				<div class="section-title"> <?php echo __("Label",'booking-calendar'); ?> </div>
-				<div class="wpdevart-item-elem-container div-for-clear" id="wpdevart_wrap_<?php echo $args['name']; ?>">
-					<input type="text" id="label_<?php echo $args['name']; ?>" name="<?php echo $args['name']; ?>[label]" value="<?php if(isset($value['label'])) echo esc_html($value['label']); ?>" class="form_label">
+				<div class="section-title"> <?php echo esc_html__("Label",'booking-calendar'); ?> </div>
+				<div class="wpdevart-item-elem-container div-for-clear" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
+					<input type="text" id="label_<?php echo esc_attr($args['name']); ?>" name="<?php echo esc_attr($args['name']); ?>[label]" value="<?php if(isset($value['label'])) echo esc_html($value['label']); ?>" class="form_label">
 				</div>
 			</div>
 			<div class="wpdevart-item-container div-for-clear">
-				<div class="section-title"> <?php echo __("Required",'booking-calendar'); ?> </div>
-				<div class="wpdevart-item-elem-container div-for-clear stylesh-checkbox" id="wpdevart_wrap_<?php echo $args['name']; ?>">
-					<input type='checkbox' id='required_<?php echo $args['name']; ?>' name='<?php echo $args['name']; ?>[required]' <?php echo checked(isset($value['required']) && $value['required'] == 'on'); ?> class="form_req">
-					<label for='required_<?php echo $args['name']; ?>' class="label_switch"></label>
+				<div class="section-title"> <?php echo esc_html__("Required",'booking-calendar'); ?> </div>
+				<div class="wpdevart-item-elem-container div-for-clear stylesh-checkbox" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
+					<input type='checkbox' id='required_<?php echo esc_attr($args['name']); ?>' name='<?php echo esc_attr($args['name']); ?>[required]' <?php echo checked(isset($value['required']) && $value['required'] == 'on'); ?> class="form_req">
+					<label for='required_<?php echo esc_attr($args['name']); ?>' class="label_switch"></label>
 				</div>
 			</div>
 			<div class="wpdevart-item-container div-for-clear">
-				<div class="section-title"> <?php echo __("Multiple select",'booking-calendar'); ?> </div>
-				<div class="wpdevart-item-elem-container div-for-clear stylesh-checkbox" id="wpdevart_wrap_<?php echo $args['name']; ?>">
-					<input type='checkbox' id='form_multi_<?php echo $args['name']; ?>' name='<?php echo $args['name']; ?>[multi]' <?php echo checked(isset($value['multi']) && $value['multi'] == 'on'); ?> >
-					<label for='form_multi_<?php echo $args['name']; ?>' class="label_switch"></label>
+				<div class="section-title"> <?php echo esc_html__("Multiple select",'booking-calendar'); ?> </div>
+				<div class="wpdevart-item-elem-container div-for-clear stylesh-checkbox" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
+					<input type='checkbox' id='form_multi_<?php echo esc_attr($args['name']); ?>' name='<?php echo esc_attr($args['name']); ?>[multi]' <?php echo checked(isset($value['multi']) && $value['multi'] == 'on'); ?> >
+					<label for='form_multi_<?php echo esc_attr($args['name']); ?>' class="label_switch"></label>
 				</div>
 			</div>
 			<div class="wpdevart-item-container div-for-clear">
-				<div class="section-title"> <?php echo __("Options",'booking-calendar'); ?>
-				<span class="wpdevart-info-container">?<span class="wpdevart-info"><?php _e('Add one per line','booking-calendar'); ?></span></span>
+				<div class="section-title"> <?php echo esc_html__("Options",'booking-calendar'); ?>
+				<span class="wpdevart-info-container">?<span class="wpdevart-info"><?php esc_html_e('Add one per line','booking-calendar'); ?></span></span>
 				</div>
-				<div class="wpdevart-item-elem-container div-for-clear" id="wpdevart_wrap_<?php echo $args['name']; ?>">
-					<textarea id='form_opt_<?php echo $args['name']; ?>' name='<?php echo $args['name']; ?>[options]'><?php if(isset($value['options'])) echo sanitize_textarea_field($value['options']); ?></textarea>
+				<div class="wpdevart-item-elem-container div-for-clear" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
+					<textarea id='form_opt_<?php echo esc_attr($args['name']); ?>' name='<?php echo esc_attr($args['name']); ?>[options]'><?php if(isset($value['options'])) echo esc_html(sanitize_textarea_field($value['options'])); ?></textarea>
 				</div>
 			</div>
 		  </div>
@@ -787,12 +799,12 @@ class wpdevart_bc_Library {
 	  <div class="wpdevart-item-container wpdevart-item-parent-container div-for-clear">
 	      <div class="wpdevart-fild-item-container">
 			  <div class="section-title">
-				 <span class="section-title-txt"><?php echo $args['label']; ?></span><span class="wpdevart-required"><?php if(isset($value['required']) && $value['required'] == 'on') echo "*"; ?></span>
+				 <span class="section-title-txt"><?php echo esc_html($args['label']); ?></span><span class="wpdevart-required"><?php if(isset($value['required']) && $value['required'] == 'on') echo "*"; ?></span>
 			  </div>
-			  <div class="wpdevart-item-elem-container element-checkbox" id="wpdevart_wrap_<?php echo $args['name']; ?>">
-				<select id="<?php echo $args['name']; ?>" name="<?php echo $args['name']; ?>" disabled="disabled">
+			  <div class="wpdevart-item-elem-container element-checkbox" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
+				<select id="<?php echo esc_attr($args['name']); ?>" name="<?php echo esc_attr($args['name']); ?>" disabled="disabled">
 				<?php foreach ($args['valid_options'] as $key => $valid_option) { ?>
-					<option value='<?php echo $key; ?>' <?php echo selected($value,$key); ?>><?php echo $valid_option; ?></option>
+					<option value='<?php echo esc_attr($key); ?>' <?php echo selected($value,$key); ?>><?php echo esc_html($valid_option); ?></option>
 				<?php  } ?>
 				</select>
 				<div class="drag-form-fild"><i class="fa fa-arrows-v" ></i>
@@ -804,19 +816,19 @@ class wpdevart_bc_Library {
 			  </div>
 		  </div>
 		  <div class="form-fild-options">
-			<input type="hidden" name='<?php echo $args['name']; ?>[type]' value="<?php echo esc_html($args['type']); ?>">
-			<input type="hidden" name='<?php echo $args['name']; ?>[name]' value="<?php echo esc_html($args['name']); ?>">
+			<input type="hidden" name='<?php echo esc_attr($args['name']); ?>[type]' value="<?php echo esc_html($args['type']); ?>">
+			<input type="hidden" name='<?php echo esc_attr($args['name']); ?>[name]' value="<?php echo esc_html($args['name']); ?>">
 			<div class="wpdevart-item-container div-for-clear">
-				<div class="section-title"> <?php echo __("Label",'booking-calendar'); ?> </div>
-				<div class="wpdevart-item-elem-container div-for-clear" id="wpdevart_wrap_<?php echo $args['name']; ?>">
-					<input type="text" id="label_<?php echo $args['name']; ?>" name="<?php echo $args['name']; ?>[label]" value="<?php if(isset($value['label'])) echo esc_html($value['label']); ?>" class="form_label">
+				<div class="section-title"> <?php echo esc_html__("Label",'booking-calendar'); ?> </div>
+				<div class="wpdevart-item-elem-container div-for-clear" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
+					<input type="text" id="label_<?php echo esc_attr($args['name']); ?>" name="<?php echo esc_attr($args['name']); ?>[label]" value="<?php if(isset($value['label'])) echo esc_html($value['label']); ?>" class="form_label">
 				</div>
 			</div>
 			<div class="wpdevart-item-container div-for-clear">
-				<div class="section-title"> <?php echo __("Required",'booking-calendar'); ?> </div>
-				<div class="wpdevart-item-elem-container div-for-clear stylesh-checkbox" id="wpdevart_wrap_<?php echo $args['name']; ?>">
-					<input type='checkbox' id='required_<?php echo $args['name']; ?>' name='<?php echo $args['name']; ?>[required]' <?php echo checked(isset($value['required']) && $value['required'] == 'on'); ?> class="form_req">
-					<label for='required_<?php echo $args['name']; ?>' class="label_switch"></label>
+				<div class="section-title"> <?php echo esc_html__("Required",'booking-calendar'); ?> </div>
+				<div class="wpdevart-item-elem-container div-for-clear stylesh-checkbox" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
+					<input type='checkbox' id='required_<?php echo esc_attr($args['name']); ?>' name='<?php echo esc_attr($args['name']); ?>[required]' <?php echo checked(isset($value['required']) && $value['required'] == 'on'); ?> class="form_req">
+					<label for='required_<?php echo esc_attr($args['name']); ?>' class="label_switch"></label>
 				</div>
 			</div>
 		  </div>
@@ -830,16 +842,16 @@ class wpdevart_bc_Library {
 	   <div class="wpdevart-item-container wpdevart-item-parent-container div-for-clear">
 	      <div class="wpdevart-fild-item-container">
 			  <div class="section-title">
-				 <span class="section-title-txt"><?php echo $args['label']; ?></span><span class="wpdevart-required"><?php if(isset($value['required']) && $value['required'] == 'on') echo "*"; ?></span>
+				 <span class="section-title-txt"><?php echo esc_html($args['label']); ?></span><span class="wpdevart-required"><?php if(isset($value['required']) && $value['required'] == 'on') echo "*"; ?></span>
 			  </div>
-			  <div class="wpdevart-item-elem-container element-checkbox" id="wpdevart_wrap_<?php echo $args['name']; ?>">
+			  <div class="wpdevart-item-elem-container element-checkbox" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
 				<?php
 				if (isset($args['options']) && $args['options']!='') {
 					foreach ($args['options'] as $key => $valid_option) { ?>
-						<input type='checkbox' id='checkbox_<?php echo $key; ?>' value='<?php echo $key; ?>' name='<?php echo $args['name'].'[]'; ?>' disabled='disabled'><label for='checkbox_<?php echo $key; ?>'><?php echo $valid_option; ?></label>
+						<input type='checkbox' id='checkbox_<?php echo esc_attr($key); ?>' value='<?php echo esc_attr($key); ?>' name='<?php echo esc_attr($args['name']).'[]'; ?>' disabled='disabled'><label for='checkbox_<?php echo esc_attr($key); ?>'><?php echo esc_html($valid_option); ?></label>
 					<?php }  
 				 } else {  ?>
-					<input type='checkbox' id='<?php echo $args['name']; ?>' name='<?php echo $args['name']; ?>'  disabled='disabled'>
+					<input type='checkbox' id='<?php echo esc_attr($args['name']); ?>' name='<?php echo esc_attr($args['name']); ?>'  disabled='disabled'>
 				<?php } ?>
 				<div class="drag-form-fild"><i class="fa fa-arrows-v" ></i>
 				</div>
@@ -850,19 +862,19 @@ class wpdevart_bc_Library {
 			  </div>
 		  </div>
 			<div class="form-fild-options">
-				<input type="hidden" name='<?php echo $args['name']; ?>[type]' value="<?php echo esc_html($args['type']); ?>">
-				<input type="hidden" name='<?php echo $args['name']; ?>[name]' value="<?php echo esc_html($args['name']); ?>">
+				<input type="hidden" name='<?php echo esc_attr($args['name']); ?>[type]' value="<?php echo esc_html($args['type']); ?>">
+				<input type="hidden" name='<?php echo esc_attr($args['name']); ?>[name]' value="<?php echo esc_html($args['name']); ?>">
 			    <div class="wpdevart-item-container div-for-clear">
-					<div class="section-title"> <?php echo __("Label",'booking-calendar'); ?> </div>
-					<div class="wpdevart-item-elem-container div-for-clear" id="wpdevart_wrap_<?php echo $args['name']; ?>">
-						<input type="text" id="label_<?php echo $args['name']; ?>" name="<?php echo $args['name']; ?>[label]" value="<?php if(isset($value['label'])) echo esc_html($value['label']); ?>" class="form_label">
+					<div class="section-title"> <?php echo esc_html__("Label",'booking-calendar'); ?> </div>
+					<div class="wpdevart-item-elem-container div-for-clear" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
+						<input type="text" id="label_<?php echo esc_attr($args['name']); ?>" name="<?php echo esc_attr($args['name']); ?>[label]" value="<?php if(isset($value['label'])) echo esc_html($value['label']); ?>" class="form_label">
 					</div>
 				</div>
 			    <div class="wpdevart-item-container div-for-clear">
-					<div class="section-title"> <?php echo __("Required",'booking-calendar'); ?> </div>
-					<div class="wpdevart-item-elem-container div-for-clear stylesh-checkbox" id="wpdevart_wrap_<?php echo $args['name']; ?>">
-						<input type='checkbox' id='required_<?php echo $args['name']; ?>' name='<?php echo $args['name']; ?>[required]' <?php echo checked(isset($value['required']) && $value['required'] == 'on'); ?> class="form_req">
-					   <label for='required_<?php echo $args['name']; ?>' class="label_switch"></label>
+					<div class="section-title"> <?php echo esc_html__("Required",'booking-calendar'); ?> </div>
+					<div class="wpdevart-item-elem-container div-for-clear stylesh-checkbox" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
+						<input type='checkbox' id='required_<?php echo esc_attr($args['name']); ?>' name='<?php echo esc_attr($args['name']); ?>[required]' <?php echo checked(isset($value['required']) && $value['required'] == 'on'); ?> class="form_req">
+					   <label for='required_<?php echo esc_attr($args['name']); ?>' class="label_switch"></label>
 					</div>
 				</div>
 		    </div>
@@ -875,13 +887,13 @@ class wpdevart_bc_Library {
 	<div class="wpdevart-item-container wpdevart-item-parent-container div-for-clear">
 	    <div class="wpdevart-fild-item-container">
 			  <div class="section-title">
-				 <span class="section-title-txt"><?php echo $args['label']; ?></span><span class="wpdevart-required"><?php if(isset($value['required']) && $value['required'] == 'on') echo "*"; ?></span>
+				 <span class="section-title-txt"><?php echo esc_html($args['label']); ?></span><span class="wpdevart-required"><?php if(isset($value['required']) && $value['required'] == 'on') echo "*"; ?></span>
 			  </div>
-			  <div class="wpdevart-item-elem-container element-radio" id="wpdevart_wrap_<?php echo $args['name']; ?>">
+			  <div class="wpdevart-item-elem-container element-radio" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
 				<?php
 				if (isset($args['options']) && $args['options']!='') {
 					foreach ($args['options'] as $key => $valid_option) { ?>
-						<input type='radio' id='radio_<?php echo $key; ?>' value='<?php echo $key; ?>' name='<?php echo $args['name']; ?>' disabled='disabled'><label for='radio_<?php echo $key; ?>'><?php echo $valid_option; ?></label>
+						<input type='radio' id='radio_<?php echo esc_attr($key); ?>' value='<?php echo esc_attr($key); ?>' name='<?php echo esc_attr($args['name']); ?>' disabled='disabled'><label for='radio_<?php echo esc_attr($key); ?>'><?php echo esc_html($valid_option); ?></label>
 					<?php }  
 				} ?>
 				<div class="drag-form-fild"><i class="fa fa-arrows-v" ></i>
@@ -893,19 +905,19 @@ class wpdevart_bc_Library {
 			  </div>
 		</div>
 		<div class="form-fild-options">
-			<input type="hidden" name='<?php echo $args['name']; ?>[type]' value="<?php echo esc_html($args['type']); ?>">
-			<input type="hidden" name='<?php echo $args['name']; ?>[name]' value="<?php echo esc_html($args['name']); ?>">
+			<input type="hidden" name='<?php echo esc_attr($args['name']); ?>[type]' value="<?php echo esc_html($args['type']); ?>">
+			<input type="hidden" name='<?php echo esc_attr($args['name']); ?>[name]' value="<?php echo esc_html($args['name']); ?>">
 			<div class="wpdevart-item-container div-for-clear">
-				<div class="section-title"> <?php echo __("Label",'booking-calendar'); ?> </div>
-				<div class="wpdevart-item-elem-container div-for-clear" id="wpdevart_wrap_<?php echo $args['name']; ?>">
-					<input type="text" id="label_<?php echo $args['name']; ?>" name="<?php echo $args['name']; ?>[label]" value="<?php if(isset($value['label'])) echo esc_html($value['label']); ?>" class="form_label">
+				<div class="section-title"> <?php echo esc_html__("Label",'booking-calendar'); ?> </div>
+				<div class="wpdevart-item-elem-container div-for-clear" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
+					<input type="text" id="label_<?php echo esc_attr($args['name']); ?>" name="<?php echo esc_attr($args['name']); ?>[label]" value="<?php if(isset($value['label'])) echo esc_html($value['label']); ?>" class="form_label">
 				</div>
 			</div>
 			<div class="wpdevart-item-container div-for-clear">
-				<div class="section-title"> <?php echo __("Required",'booking-calendar'); ?> </div>
-				<div class="wpdevart-item-elem-container div-for-clear stylesh-checkbox" id="wpdevart_wrap_<?php echo $args['name']; ?>">
-					<input type='checkbox' id='required_<?php echo $args['name']; ?>' name='<?php echo $args['name']; ?>[required]' <?php echo checked(isset($value['required']) && $value['required'] == 'on'); ?> class="form_req">
-					   <label for='required_<?php echo $args['name']; ?>' class="label_switch"></label>
+				<div class="section-title"> <?php echo esc_html__("Required",'booking-calendar'); ?> </div>
+				<div class="wpdevart-item-elem-container div-for-clear stylesh-checkbox" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
+					<input type='checkbox' id='required_<?php echo esc_attr($args['name']); ?>' name='<?php echo esc_attr($args['name']); ?>[required]' <?php echo checked(isset($value['required']) && $value['required'] == 'on'); ?> class="form_req">
+					   <label for='required_<?php echo esc_attr($args['name']); ?>' class="label_switch"></label>
 				</div>
 			</div>
 		</div>
@@ -918,11 +930,11 @@ class wpdevart_bc_Library {
 	  ?>
 	  <div class="wpdevart-item-container wpdevart-item-parent-container div-for-clear">
 	      <div class="wpdevart-fild-item-container">
-			  <div class="section-title" id="label_<?php echo $args['name']; ?>" >
-				 <span class="section-title-txt"><?php echo $args['label']; ?></span><span class="wpdevart-required"><?php if(isset($value['required']) && $value['required'] == 'on') echo "*"; ?></span>
+			  <div class="section-title" id="label_<?php echo esc_attr($args['name']); ?>" >
+				 <span class="section-title-txt"><?php echo esc_html($args['label']); ?></span><span class="wpdevart-required"><?php if(isset($value['required']) && $value['required'] == 'on') echo "*"; ?></span>
 			  </div>
-			  <div class="wpdevart-item-elem-container element-radio div-for-clear" id="wpdevart_wrap_<?php echo $args['name']; ?>">
-				<input type="text" id="<?php echo $args['name']; ?>" name="<?php echo $args['name']; ?>"  disabled='disabled'>
+			  <div class="wpdevart-item-elem-container element-radio div-for-clear" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
+				<input type="text" id="<?php echo esc_attr($args['name']); ?>" name="<?php echo esc_attr($args['name']); ?>"  disabled='disabled'>
 				<div class="drag-form-fild"><i class="fa fa-arrows-v" ></i>
 				</div>
 				<div class="delete-form-fild"><i class="fa fa-close"></i>
@@ -932,48 +944,48 @@ class wpdevart_bc_Library {
 			  </div>
 		  </div>
 			<div class="form-fild-options">
-				<input type="hidden" name='<?php echo $args['name']; ?>[type]' value="<?php echo esc_html($args['type']); ?>">
-				<input type="hidden" name='<?php echo $args['name']; ?>[name]' value="<?php echo esc_html($args['name']); ?>">
+				<input type="hidden" name='<?php echo esc_attr($args['name']); ?>[type]' value="<?php echo esc_html($args['type']); ?>">
+				<input type="hidden" name='<?php echo esc_attr($args['name']); ?>[name]' value="<?php echo esc_html($args['name']); ?>">
 			    <div class="wpdevart-item-container div-for-clear">
-					<div class="section-title"> <?php echo __("Label",'booking-calendar'); ?> </div>
-					<div class="wpdevart-item-elem-container div-for-clear" id="wpdevart_wrap_<?php echo $args['name']; ?>">
-						<input type="text" id="label_<?php echo $args['name']; ?>" name="<?php echo $args['name']; ?>[label]" value="<?php if(isset($value['label'])) echo esc_html($value['label']); ?>"  class="form_label">
+					<div class="section-title"> <?php echo esc_html__("Label",'booking-calendar'); ?> </div>
+					<div class="wpdevart-item-elem-container div-for-clear" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
+						<input type="text" id="label_<?php echo esc_attr($args['name']); ?>" name="<?php echo esc_attr($args['name']); ?>[label]" value="<?php if(isset($value['label'])) echo esc_html($value['label']); ?>"  class="form_label">
 					</div>
 				</div>
 			    <div class="wpdevart-item-container div-for-clear">
-					<div class="section-title"> <?php echo __("Required",'booking-calendar'); ?> </div>
-					<div class="wpdevart-item-elem-container div-for-clear stylesh-checkbox" id="wpdevart_wrap_<?php echo $args['name']; ?>">
-						<input type='checkbox' id='required_<?php echo $args['name']; ?>' name="<?php echo $args['name']; ?>[required]" <?php echo checked(isset($value['required']) && $value['required'] == 'on'); ?> class="form_req">
-					   <label for='required_<?php echo $args['name']; ?>' class="label_switch"></label>
+					<div class="section-title"> <?php echo esc_html__("Required",'booking-calendar'); ?> </div>
+					<div class="wpdevart-item-elem-container div-for-clear stylesh-checkbox" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
+						<input type='checkbox' id='required_<?php echo esc_attr($args['name']); ?>' name="<?php echo esc_attr($args['name']); ?>[required]" <?php echo checked(isset($value['required']) && $value['required'] == 'on'); ?> class="form_req">
+					   <label for='required_<?php echo esc_attr($args['name']); ?>' class="label_switch"></label>
 					</div>
 				</div>
 			    <div class="wpdevart-item-container div-for-clear red-section">
-					<div class="section-title"> <?php echo __("Is Email",'booking-calendar'); ?> 
-					<span class="wpdevart-info-container">?<span class="wpdevart-info"><?php echo __("Use only for Email field",'booking-calendar'); ?></span></span></div>
-					<div class="wpdevart-item-elem-container div-for-clear stylesh-checkbox" id="wpdevart_wrap_<?php echo $args['name']; ?>">
-						<input type='checkbox' id='form_isemail_<?php echo $args['name']; ?>' name='<?php echo $args['name']; ?>[isemail]' <?php echo checked(isset($value['isemail']) && $value['isemail'] == 'on'); ?> >
-					   <label for='form_isemail_<?php echo $args['name']; ?>' class="label_switch"></label>
+					<div class="section-title"> <?php echo esc_html__("Is Email",'booking-calendar'); ?> 
+					<span class="wpdevart-info-container">?<span class="wpdevart-info"><?php echo esc_html__("Use only for Email field",'booking-calendar'); ?></span></span></div>
+					<div class="wpdevart-item-elem-container div-for-clear stylesh-checkbox" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
+						<input type='checkbox' id='form_isemail_<?php echo esc_attr($args['name']); ?>' name='<?php echo esc_attr($args['name']); ?>[isemail]' <?php echo checked(isset($value['isemail']) && $value['isemail'] == 'on'); ?> >
+					   <label for='form_isemail_<?php echo esc_attr($args['name']); ?>' class="label_switch"></label>
 					</div>
 				</div>
 			    <div class="wpdevart-item-container div-for-clear red-section">
-					<div class="section-title"> <?php echo __("Confirm Email",'booking-calendar'); ?></div>
-					<div class="wpdevart-item-elem-container div-for-clear stylesh-checkbox" id="wpdevart_wrap_<?php echo $args['name']; ?>">
-						<input type='checkbox' id='form_confirm_email_<?php echo $args['name']; ?>' name='<?php echo $args['name']; ?>[confirm_email]' <?php echo checked(isset($value['confirm_email']) && $value['confirm_email'] == 'on'); ?> >
-					   <label for='form_confirm_email_<?php echo $args['name']; ?>' class="label_switch"></label>
+					<div class="section-title"> <?php echo esc_html__("Confirm Email",'booking-calendar'); ?></div>
+					<div class="wpdevart-item-elem-container div-for-clear stylesh-checkbox" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
+						<input type='checkbox' id='form_confirm_email_<?php echo esc_attr($args['name']); ?>' name='<?php echo esc_attr($args['name']); ?>[confirm_email]' <?php echo checked(isset($value['confirm_email']) && $value['confirm_email'] == 'on'); ?> >
+					   <label for='form_confirm_email_<?php echo esc_attr($args['name']); ?>' class="label_switch"></label>
 					</div>
 				</div>
 			    <div class="wpdevart-item-container div-for-clear">
-					<div class="section-title"> <?php echo __("Is Name",'booking-calendar'); ?></div>
-					<div class="wpdevart-item-elem-container div-for-clear stylesh-checkbox" id="wpdevart_wrap_<?php echo $args['name']; ?>">
-						<input type='checkbox' id='form_isname_<?php echo $args['name']; ?>' name='<?php echo $args['name']; ?>[isname]' <?php echo checked(isset($value['isname']) && $value['isname'] == 'on'); ?> >
-					   <label for='form_isname_<?php echo $args['name']; ?>' class="label_switch"></label>
+					<div class="section-title"> <?php echo esc_html__("Is Name",'booking-calendar'); ?></div>
+					<div class="wpdevart-item-elem-container div-for-clear stylesh-checkbox" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
+						<input type='checkbox' id='form_isname_<?php echo esc_attr($args['name']); ?>' name='<?php echo esc_attr($args['name']); ?>[isname]' <?php echo checked(isset($value['isname']) && $value['isname'] == 'on'); ?> >
+					   <label for='form_isname_<?php echo esc_attr($args['name']); ?>' class="label_switch"></label>
 					</div>
 				</div>
 		    </div>
 		  <script>
 		  jQuery(document).ready(function () {
-				var id = "#form_isemail_<?php echo $args["name"]; ?>";
-				var enable = "#form_confirm_email_<?php echo $args["name"]; ?>";
+				var id = "#form_isemail_<?php echo esc_attr($args["name"]); ?>";
+				var enable = "#form_confirm_email_<?php echo esc_attr($args["name"]); ?>";
 				if (jQuery(id).prop('checked')) {
 					jQuery(enable).closest('.wpdevart-item-container.red-section').slideDown();
 				}
@@ -999,10 +1011,10 @@ class wpdevart_bc_Library {
 	   <div class="wpdevart-item-container wpdevart-item-parent-container div-for-clear">
 	      <div class="wpdevart-fild-item-container">
 			  <div class="section-title">
-				 <span class="section-title-txt"><?php echo $args['label']; ?></span><span class="wpdevart-required"><?php if(isset($value['required']) && $value['required'] == 'on') echo "*"; ?></span>
+				 <span class="section-title-txt"><?php echo esc_html($args['label']); ?></span><span class="wpdevart-required"><?php if(isset($value['required']) && $value['required'] == 'on') echo "*"; ?></span>
 			  </div>
-			  <div class="wpdevart-item-elem-container element-radio" id="wpdevart_wrap_<?php echo $args['name']; ?>">
-				<textarea id="<?php echo $args['name']; ?>" name="<?php echo $args['name']; ?>" disabled='disabled'></textarea>
+			  <div class="wpdevart-item-elem-container element-radio" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
+				<textarea id="<?php echo esc_attr($args['name']); ?>" name="<?php echo esc_attr($args['name']); ?>" disabled='disabled'></textarea>
 				
 				<div class="drag-form-fild"><i class="fa fa-arrows-v" ></i>
 				</div>
@@ -1013,19 +1025,19 @@ class wpdevart_bc_Library {
 			  </div>
 		  </div>
 		  <div class="form-fild-options">
-			<input type="hidden" name='<?php echo $args['name']; ?>[type]' value="<?php echo esc_html($args['type']); ?>">
-			<input type="hidden" name='<?php echo $args['name']; ?>[name]' value="<?php echo esc_html($args['name']); ?>">
+			<input type="hidden" name='<?php echo esc_attr($args['name']); ?>[type]' value="<?php echo esc_html($args['type']); ?>">
+			<input type="hidden" name='<?php echo esc_attr($args['name']); ?>[name]' value="<?php echo esc_html($args['name']); ?>">
 			<div class="wpdevart-item-container div-for-clear">
-				<div class="section-title"> <?php echo __("Label",'booking-calendar'); ?> </div>
-				<div class="wpdevart-item-elem-container div-for-clear" id="wpdevart_wrap_<?php echo $args['name']; ?>">
-					<input type="text" id="label_<?php echo $args['name']; ?>" name="<?php echo $args['name']; ?>[label]" value="<?php if(isset($value['label'])) echo esc_html($value['label']); ?>" class="form_label">
+				<div class="section-title"> <?php echo esc_html__("Label",'booking-calendar'); ?> </div>
+				<div class="wpdevart-item-elem-container div-for-clear" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
+					<input type="text" id="label_<?php echo esc_attr($args['name']); ?>" name="<?php echo esc_attr($args['name']); ?>[label]" value="<?php if(isset($value['label'])) echo esc_html($value['label']); ?>" class="form_label">
 				</div>
 			</div>
 			<div class="wpdevart-item-container div-for-clear">
-				<div class="section-title"> <?php echo __("Required",'booking-calendar'); ?> </div>
-				<div class="wpdevart-item-elem-container div-for-clear stylesh-checkbox" id="wpdevart_wrap_<?php echo $args['name']; ?>">
-					<input type='checkbox' id='required_<?php echo $args['name']; ?>' name='<?php echo $args['name']; ?>[required]' <?php echo checked(isset($value['required']) && $value['required'] == 'on'); ?> class="form_req">
-					<label for='required_<?php echo $args['name']; ?>' class="label_switch"></label>
+				<div class="section-title"> <?php echo esc_html__("Required",'booking-calendar'); ?> </div>
+				<div class="wpdevart-item-elem-container div-for-clear stylesh-checkbox" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
+					<input type='checkbox' id='required_<?php echo esc_attr($args['name']); ?>' name='<?php echo esc_attr($args['name']); ?>[required]' <?php echo checked(isset($value['required']) && $value['required'] == 'on'); ?> class="form_req">
+					<label for='required_<?php echo esc_attr($args['name']); ?>' class="label_switch"></label>
 				</div>
 			</div>
 		  </div>
@@ -1038,9 +1050,9 @@ class wpdevart_bc_Library {
 	   <div class="wpdevart-item-container wpdevart-item-parent-container div-for-clear">
 	      <div class="wpdevart-fild-item-container">
 			  <div class="section-title">
-				 <span class="section-title-txt"><?php echo $args['label']; ?></span><span class="wpdevart-required">*</span>
+				 <span class="section-title-txt"><?php echo esc_html($args['label']); ?></span><span class="wpdevart-required">*</span>
 			  </div>
-			  <div class="wpdevart-item-elem-container element-radio" id="wpdevart_wrap_<?php echo $args['name']; ?>">
+			  <div class="wpdevart-item-elem-container element-radio" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
 				<div class="drag-form-fild"><i class="fa fa-arrows-v" ></i>
 				</div>
 				<div class="delete-form-fild"><i class="fa fa-close"></i>
@@ -1050,12 +1062,12 @@ class wpdevart_bc_Library {
 			  </div>
 		  </div>
 		  <div class="form-fild-options">
-			<input type="hidden" name='<?php echo $args['name']; ?>[type]' value="<?php echo esc_html($args['type']); ?>">
-			<input type="hidden" name='<?php echo $args['name']; ?>[name]' value="<?php echo esc_html($args['name']); ?>">
+			<input type="hidden" name='<?php echo esc_attr($args['name']); ?>[type]' value="<?php echo esc_html($args['type']); ?>">
+			<input type="hidden" name='<?php echo esc_attr($args['name']); ?>[name]' value="<?php echo esc_html($args['name']); ?>">
 			<div class="wpdevart-item-container div-for-clear">
-				<div class="section-title"> <?php echo __("Label",'booking-calendar'); ?> </div>
-				<div class="wpdevart-item-elem-container div-for-clear" id="wpdevart_wrap_<?php echo $args['name']; ?>">
-					<input type="text" id="label_<?php echo $args['name']; ?>" name="<?php echo $args['name']; ?>[label]" value="<?php if(isset($value['label'])) echo esc_html($value['label']); ?>" class="form_label">
+				<div class="section-title"> <?php echo esc_html__("Label",'booking-calendar'); ?> </div>
+				<div class="wpdevart-item-elem-container div-for-clear" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
+					<input type="text" id="label_<?php echo esc_attr($args['name']); ?>" name="<?php echo esc_attr($args['name']); ?>[label]" value="<?php if(isset($value['label'])) echo esc_html($value['label']); ?>" class="form_label">
 				</div>
 			</div>
 		  </div>
@@ -1068,10 +1080,10 @@ class wpdevart_bc_Library {
 	   <div class="wpdevart-item-container wpdevart-item-parent-container div-for-clear">
 	      <div class="wpdevart-fild-item-container">
 			  <div class="section-title">
-				 <span class="section-title-txt"><?php echo $args['label']; ?></span><span class="wpdevart-required"><?php if(isset($value['required']) && $value['required'] == 'on') echo "*"; ?></span>
+				 <span class="section-title-txt"><?php echo esc_html($args['label']); ?></span><span class="wpdevart-required"><?php if(isset($value['required']) && $value['required'] == 'on') echo "*"; ?></span>
 			  </div>
-			  <div class="wpdevart-item-elem-container element-radio" id="wpdevart_wrap_<?php echo $args['name']; ?>">
-				<input type="file" id="<?php echo $args['name']; ?>" name="<?php echo $args['name']; ?>" disabled='disabled'>
+			  <div class="wpdevart-item-elem-container element-radio" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
+				<input type="file" id="<?php echo esc_attr($args['name']); ?>" name="<?php echo esc_attr($args['name']); ?>" disabled='disabled'>
 				<div class="drag-form-fild"><i class="fa fa-arrows-v" ></i>
 				</div>
 				<div class="delete-form-fild"><i class="fa fa-close"></i>
@@ -1081,35 +1093,35 @@ class wpdevart_bc_Library {
 			  </div>
 		  </div>
 		  <div class="form-fild-options">
-			<input type="hidden" name='<?php echo $args['name']; ?>[type]' value="<?php echo esc_html($args['type']); ?>">
-			<input type="hidden" name='<?php echo $args['name']; ?>[name]' value="<?php echo esc_html($args['name']); ?>">
+			<input type="hidden" name='<?php echo esc_attr($args['name']); ?>[type]' value="<?php echo esc_html($args['type']); ?>">
+			<input type="hidden" name='<?php echo esc_attr($args['name']); ?>[name]' value="<?php echo esc_html($args['name']); ?>">
 			<div class="wpdevart-item-container div-for-clear">
-				<div class="section-title"> <?php echo __("Label",'booking-calendar'); ?> </div>
-				<div class="wpdevart-item-elem-container div-for-clear" id="wpdevart_wrap_<?php echo $args['name']; ?>">
-					<input type="text" id="label_<?php echo $args['name']; ?>" name="<?php echo $args['name']; ?>[label]" value="<?php if(isset($value['label'])) echo esc_html($value['label']); ?>" class="form_label">
+				<div class="section-title"> <?php echo esc_html__("Label",'booking-calendar'); ?> </div>
+				<div class="wpdevart-item-elem-container div-for-clear" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
+					<input type="text" id="label_<?php echo esc_attr($args['name']); ?>" name="<?php echo esc_attr($args['name']); ?>[label]" value="<?php if(isset($value['label'])) echo esc_html($value['label']); ?>" class="form_label">
 				</div>
 			</div>
 			<div class="wpdevart-item-container div-for-clear">
-				<div class="section-title"> <?php echo __("Required",'booking-calendar'); ?> </div>
-				<div class="wpdevart-item-elem-container div-for-clear stylesh-checkbox" id="wpdevart_wrap_<?php echo $args['name']; ?>">
-					<input type='checkbox' id='required_<?php echo $args['name']; ?>' name='<?php echo $args['name']; ?>[required]' <?php echo checked(isset($value['required']) && $value['required'] == 'on'); ?> class="form_req">
-					<label for='required_<?php echo $args['name']; ?>' class="label_switch"></label>
+				<div class="section-title"> <?php echo esc_html__("Required",'booking-calendar'); ?> </div>
+				<div class="wpdevart-item-elem-container div-for-clear stylesh-checkbox" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
+					<input type='checkbox' id='required_<?php echo esc_attr($args['name']); ?>' name='<?php echo esc_attr($args['name']); ?>[required]' <?php echo checked(isset($value['required']) && $value['required'] == 'on'); ?> class="form_req">
+					<label for='required_<?php echo esc_attr($args['name']); ?>' class="label_switch"></label>
 				</div>
 			</div>
 			<div class="wpdevart-item-container div-for-clear">
-				<div class="section-title"> <?php _e("Allowed File Types",'booking-calendar'); ?> 
-				<span class="wpdevart-info-container">?<span class="wpdevart-info"><?php echo __("Choose the file types that you want to allow users for submitting in form.",'booking-calendar'); ?></span></span>
+				<div class="section-title"> <?php esc_html_e("Allowed File Types",'booking-calendar'); ?> 
+				<span class="wpdevart-info-container">?<span class="wpdevart-info"><?php echo esc_html__("Choose the file types that you want to allow users for submitting in form.",'booking-calendar'); ?></span></span>
 				</div>
-				<div class="wpdevart-item-elem-container div-for-clear" id="wpdevart_wrap_<?php echo $args['name']; ?>">
-					<textarea id='form_opt_<?php echo $args['name']; ?>' name='<?php echo $args['name']; ?>[extensions]'><?php echo (isset($value['extensions']))? $value['extensions'] : "png,jpg,jpeg,gif,doc,xls,xlsx"; ?></textarea>
+				<div class="wpdevart-item-elem-container div-for-clear" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
+					<textarea id='form_opt_<?php echo esc_attr($args['name']); ?>' name='<?php echo esc_attr($args['name']); ?>[extensions]'><?php echo (isset($value['extensions']))? esc_html($value['extensions']) : "png,jpg,jpeg,gif,doc,xls,xlsx"; ?></textarea>
 				</div>
 			</div>
 			<div class="wpdevart-item-container div-for-clear">
-				<div class="section-title"> <?php _e("Allowed maximum size(KB)",'booking-calendar'); ?>
-					<span class="wpdevart-info-container">?<span class="wpdevart-info"><?php echo __("Type the allowed maximum size for uploading files(KB).",'booking-calendar'); ?></span></span>
+				<div class="section-title"> <?php esc_html_e("Allowed maximum size(KB)",'booking-calendar'); ?>
+					<span class="wpdevart-info-container">?<span class="wpdevart-info"><?php echo esc_html__("Type the allowed maximum size for uploading files(KB).",'booking-calendar'); ?></span></span>
 				</div>
-				<div class="wpdevart-item-elem-container div-for-clear" id="wpdevart_wrap_<?php echo $args['name']; ?>">
-					<input type='text' id='max_size_<?php echo $args['name']; ?>' name='<?php echo $args['name']; ?>[max_size]' value="<?php echo (isset($value['max_size']))? esc_html($value['max_size']) : 20000; ?>">
+				<div class="wpdevart-item-elem-container div-for-clear" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
+					<input type='text' id='max_size_<?php echo esc_attr($args['name']); ?>' name='<?php echo esc_attr($args['name']); ?>[max_size]' value="<?php echo (isset($value['max_size']))? esc_html($value['max_size']) : 20000; ?>">
 				</div>
 			</div>
 		  </div>
@@ -1129,9 +1141,9 @@ class wpdevart_bc_Library {
 	   <div class="wpdevart-item-container wpdevart-item-parent-container div-for-clear">
 	      <div class="wpdevart-fild-item-container">
 			  <div class="section-title">
-				 <span class="section-title-txt"><?php if(isset($args['label'])) echo $args['label']; ?>
+				 <span class="section-title-txt"><?php if(isset($args['label'])) echo esc_html($args['label']); ?>
 			  </div>
-			  <div class="wpdevart-item-elem-container element-radio" id="wpdevart_wrap_<?php if(isset($args['name'])) echo $args['name']; ?>">
+			  <div class="wpdevart-item-elem-container element-radio" id="wpdevart_wrap_<?php if(isset($args['name'])) echo esc_attr($args['name']); ?>">
 				<div class="drag-form-fild"><i class="fa fa-arrows-v" ></i>
 				</div>
 				<div class="delete-form-fild"><i class="fa fa-close"></i>
@@ -1141,36 +1153,36 @@ class wpdevart_bc_Library {
 			  </div>
 		  </div>
 		  <div class="form-fild-options">
-			<input type="hidden" name='<?php echo $args['name']; ?>[name]' value="<?php echo esc_html($args['name']); ?>">
+			<input type="hidden" name='<?php echo esc_attr($args['name']); ?>[name]' value="<?php echo esc_html($args['name']); ?>">
 			<div class="wpdevart-item-container div-for-clear">
-				<div class="section-title"> <?php echo __("Label",'booking-calendar'); ?> </div>
-				<div class="wpdevart-item-elem-container div-for-clear" id="wpdevart_wrap_<?php echo $args['name']; ?>">
-					<input type="text" id="label_<?php echo $args['name']; ?>" name="<?php echo $args['name']; ?>[label]" value="<?php if(isset($value['label'])) echo esc_html($value['label']); ?>" class="form_label">
+				<div class="section-title"> <?php echo esc_html__("Label",'booking-calendar'); ?> </div>
+				<div class="wpdevart-item-elem-container div-for-clear" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
+					<input type="text" id="label_<?php echo esc_attr($args['name']); ?>" name="<?php echo esc_attr($args['name']); ?>[label]" value="<?php if(isset($value['label'])) echo esc_html($value['label']); ?>" class="form_label">
 				</div>
 			</div>
 			<div class="wpdevart-item-container div-for-clear">
-				<div class="section-title"> <?php echo __("Regardless of counting days",'booking-calendar'); ?> 
-				<?php echo WPDEVART_PRO == "free" ? "<span class='pro_feature' data-pro='" . WPDEVART_PRO  . "'>(Pro)</span>" : ""; ?>
+				<div class="section-title"> <?php echo esc_html__("Regardless of counting days",'booking-calendar'); ?> 
+				<?php echo WPDEVART_PRO == "free" ? "<span class='pro_feature' data-pro='" . esc_attr(WPDEVART_PRO)  . "'>(Pro)</span>" : ""; ?>
 				</div>
-				<div class="wpdevart-item-elem-container div-for-clear stylesh-checkbox" id="wpdevart_wrap_<?php echo $args['name']; ?>">
-					<input type='checkbox' id='independent_<?php echo $args['name']; ?>' name='<?php echo $args['name']; ?>[independent]' <?php echo checked(isset($value['independent']) && $value['independent'] == 'on'); ?> <?php echo WPDEVART_PRO == "free" ? "class='pro-field'" : ""; ?>>
-			        <label for='independent_<?php echo $args['name']; ?>' class="label_switch"></label>
-				</div>
-			</div>
-			<div class="wpdevart-item-container div-for-clear">
-				<div class="section-title"> <?php echo __("Regardless of Item count",'booking-calendar'); ?> 
-				<?php echo WPDEVART_PRO == "free" ? "<span class='pro_feature' data-pro='" . WPDEVART_PRO  . "'>(Pro)</span>" : ""; ?>
-				</div>
-				<div class="wpdevart-item-elem-container div-for-clear stylesh-checkbox" id="wpdevart_wrap_<?php echo $args['name']; ?>">
-					<input type='checkbox' id='independent_counts_<?php echo $args['name']; ?>' name='<?php echo $args['name']; ?>[independent_counts]' <?php echo checked(isset($value['independent_counts']) && $value['independent_counts'] == 'on'); ?> <?php echo WPDEVART_PRO == "free" ? "class='pro-field'" : ""; ?>>
-			        <label for='independent_counts_<?php echo $args['name']; ?>' class="label_switch"></label>
+				<div class="wpdevart-item-elem-container div-for-clear stylesh-checkbox" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
+					<input type='checkbox' id='independent_<?php echo esc_attr($args['name']); ?>' name='<?php echo esc_attr($args['name']); ?>[independent]' <?php echo checked(isset($value['independent']) && $value['independent'] == 'on'); ?> <?php echo WPDEVART_PRO == "free" ? "class='pro-field'" : ""; ?>>
+			        <label for='independent_<?php echo esc_attr($args['name']); ?>' class="label_switch"></label>
 				</div>
 			</div>
 			<div class="wpdevart-item-container div-for-clear">
-				<div class="section-title div-for-clear"><span class="extra-items"> <?php echo __("Items",'booking-calendar'); ?></span>
-					<div class="add_extra_field_item" data-max="<?php echo $max_id; ?>" data-field="<?php echo $args['name']; ?>"></div>
+				<div class="section-title"> <?php echo esc_html__("Regardless of Item count",'booking-calendar'); ?> 
+				<?php echo WPDEVART_PRO == "free" ? "<span class='pro_feature' data-pro='" . esc_attr(WPDEVART_PRO)  . "'>(Pro)</span>" : ""; ?>
 				</div>
-				<div class="wpdevart-item-elem-container div-for-clear" id="wpdevart_wrap_<?php echo $args['name']; ?>">
+				<div class="wpdevart-item-elem-container div-for-clear stylesh-checkbox" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
+					<input type='checkbox' id='independent_counts_<?php echo esc_attr($args['name']); ?>' name='<?php echo esc_attr($args['name']); ?>[independent_counts]' <?php echo checked(isset($value['independent_counts']) && $value['independent_counts'] == 'on'); ?> <?php echo WPDEVART_PRO == "free" ? "class='pro-field'" : ""; ?>>
+			        <label for='independent_counts_<?php echo esc_attr($args['name']); ?>' class="label_switch"></label>
+				</div>
+			</div>
+			<div class="wpdevart-item-container div-for-clear">
+				<div class="section-title div-for-clear"><span class="extra-items"> <?php echo esc_html__("Items",'booking-calendar'); ?></span>
+					<div class="add_extra_field_item" data-max="<?php echo esc_attr($max_id); ?>" data-field="<?php echo esc_attr($args['name']); ?>"></div>
+				</div>
+				<div class="wpdevart-item-elem-container div-for-clear" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
 					
 					<div class="wpdevart-extra-items-container">
 						<ul class="extra-items-labels div-for-clear">
@@ -1187,7 +1199,7 @@ class wpdevart_bc_Library {
 								} else {
 									$val = 0;
 								}
-								echo self::wpdevart_extras_field_item($args['name'],$item,$val);
+								self::wpdevart_extras_field_item($args['name'],$item,$val);
 							 } ?>
 							</ul> 
 						<?php } ?>
@@ -1207,9 +1219,10 @@ class wpdevart_bc_Library {
 	  <?php
 	}
 	
-	public static function wpdevart_redirect($url){ ?>
+	public static function wpdevart_redirect($url){
+		$url = esc_url_raw( html_entity_decode( $url ) ); ?>
 			<script>
-				window.location = "<?php echo $url; ?>";
+				window.location = <?php echo wp_json_encode( $url ); ?>;
 			</script>	
 		<?php exit();
 	}
@@ -1219,17 +1232,17 @@ class wpdevart_bc_Library {
 	  ?>
 		<li> 
 			<div class="wpdevart-extra-item  div-for-clear">
-				<input type="hidden" name="<?php echo $name; ?>[items][<?php echo $args["name"]; ?>][name]" value="<?php echo (isset($args["name"]))? esc_html($args["name"]) : ""; ?>">
-				<input type="text" name="<?php echo $name; ?>[items][<?php echo $args["name"]; ?>][label]" value="<?php if(isset($value['label'])) echo esc_html($value['label']); ?>">
-				<select name="<?php echo $name; ?>[items][<?php echo $args["name"]; ?>][operation]" <?php echo WPDEVART_PRO == "free" ? "class='pro-field'" : ""; ?>>
+				<input type="hidden" name="<?php echo esc_attr($name); ?>[items][<?php echo esc_attr($args["name"]); ?>][name]" value="<?php echo (isset($args["name"]))? esc_html($args["name"]) : ""; ?>">
+				<input type="text" name="<?php echo esc_attr($name); ?>[items][<?php echo esc_attr($args["name"]); ?>][label]" value="<?php if(isset($value['label'])) echo esc_html($value['label']); ?>">
+				<select name="<?php echo esc_attr($name); ?>[items][<?php echo esc_attr($args["name"]); ?>][operation]" <?php echo WPDEVART_PRO == "free" ? "class='pro-field'" : ""; ?>>
 					<option value="+" <?php selected(isset($value["operation"]) && $value["operation"]=="+"); ?>>+</option>
 					<option value="-" <?php selected(isset($value["operation"]) && $value["operation"]=="-"); ?>>-</option>
 				</select>
-				<select name="<?php echo $name; ?>[items][<?php echo $args["name"]; ?>][price_type]" <?php echo WPDEVART_PRO == "free" ? "class='pro-field'" : ""; ?>>
+				<select name="<?php echo esc_attr($name); ?>[items][<?php echo esc_attr($args["name"]); ?>][price_type]" <?php echo WPDEVART_PRO == "free" ? "class='pro-field'" : ""; ?>>
 					<option value="price" <?php selected(isset($value["price_type"]) && $value["price_type"]=="price"); ?>>Price</option>
 					<option value="percent" <?php selected(isset($value["price_type"]) && $value["price_type"]=="percent"); ?>>Percent</option>
 				</select>
-				<input type="text" name="<?php echo $name; ?>[items][<?php echo $args["name"]; ?>][price_percent]" value="<?php if(isset($value['price_percent'])) echo esc_html($value['price_percent']); ?>">
+				<input type="text" name="<?php echo esc_attr($name); ?>[items][<?php echo esc_attr($args["name"]); ?>][price_percent]" value="<?php if(isset($value['price_percent'])) echo esc_html($value['price_percent']); ?>">
 				<div class="drag-form-fild"><i class="fa fa-arrows-v" ></i></div>
 				<div class="delete-extra-fild"><i class="fa fa-close"></i></div>
 			</div>
@@ -1240,7 +1253,7 @@ class wpdevart_bc_Library {
 	public static function items_nav($wpdevart_page,$items_count,$form_id){ ?>   
         <script type="text/javascript">
 			function get_page(x,y) {
-				var items_county=<?php if($items_count){ if($items_count%20){ echo ($items_count-$items_count%20)/20+1;} else echo ($items_count-$items_count%20)/20;} else echo 1;?>;
+				var items_county=<?php if($items_count){ if($items_count%20){ echo (int) (($items_count-$items_count%20)/20+1);} else echo (int) (($items_count-$items_count%20)/20);} else echo 1;?>;
 				switch(y) {
 					case 1:
 						if(x >= items_county) {
@@ -1265,12 +1278,12 @@ class wpdevart_bc_Library {
 					default:
 					    jQuery(".wpdevart_page").val(1);
 				}	
-				jQuery("#<?php echo $form_id; ?>").submit();	
+				jQuery("#<?php echo esc_js($form_id); ?>").submit();	
 			 }
 		</script>
 		<div class="tablenav top">
 			<div class="tablenav-pages">
-				<span class="displaying-num"><?php echo $items_count; ?> items</span>
+				<span class="displaying-num"><?php echo esc_html($items_count); ?> items</span>
 				<?php 
 				if($items_count > 20) {
 					$first = "first-page tablenav-pages-navspan button";
@@ -1290,21 +1303,21 @@ class wpdevart_bc_Library {
 						$last = "tablenav-pages-navspan button last-page disabled"; 
 					} ?>     
 					<span class="pagination-links">
-						<a class="<?php echo $first; ?>" href="javascript:get_page(<?php echo $wpdevart_page; ?>,-2);">«</a>
-						<a class="<?php echo $prev; ?>" href="javascript:get_page(<?php echo $wpdevart_page; ?>,-1);">‹</a>
+						<a class="<?php echo esc_attr($first); ?>" href="javascript:get_page(<?php echo (int) $wpdevart_page; ?>,-2);">«</a>
+						<a class="<?php echo esc_attr($prev); ?>" href="javascript:get_page(<?php echo (int) $wpdevart_page; ?>,-1);">‹</a>
 						<span class="paging-input">
-						<span class="total-pages"><?php echo $wpdevart_page; ?></span>
+						<span class="total-pages"><?php echo (int) $wpdevart_page; ?></span>
 						of <span class="total-pages">
-						<?php echo ($items_count-$items_count%20)/20+1; ?>
+						<?php echo (int) (($items_count-$items_count%20)/20+1); ?>
 						</span>
 						</span>
-						<a class="<?php echo $next; ?>" href="javascript:get_page(<?php echo $wpdevart_page; ?>,1);">›</a>
-						<a class="<?php echo $last; ?>" href="javascript:get_page(<?php echo $wpdevart_page; ?>,2);">»</a>
+						<a class="<?php echo esc_attr($next); ?>" href="javascript:get_page(<?php echo (int) $wpdevart_page; ?>,1);">›</a>
+						<a class="<?php echo esc_attr($last); ?>" href="javascript:get_page(<?php echo (int) $wpdevart_page; ?>,2);">»</a>
 					</span>
 				<?php } ?>
 			</div>
 	    </div >
-		<input type="hidden" class="wpdevart_page" name="wpdevart_page" value="<?php echo (isset($_POST['wpdevart_page']))? esc_js($_POST['wpdevart_page']): 1; ?>"  />
+		<input type="hidden" class="wpdevart_page" name="wpdevart_page" value="<?php echo (isset($_POST['wpdevart_page']))? esc_attr(sanitize_text_field(wp_unslash($_POST['wpdevart_page']))): 1; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- read-only: only echoes back the current list page number for the pagination form; no state change. ?>"  />
 		<?php
 	
 	}
@@ -1352,11 +1365,11 @@ class wpdevart_bc_Library {
 		
 		foreach($for_tr as $key => $for) {
 			if(isset($options['use_mo']) && $options['use_mo'] == "on") {
-				$for_trarray[$key] = __($for,'booking-calendar');
+				$for_trarray[$key] = __($for,'booking-calendar'); // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- $for is one of the fixed default texts listed above; each literal is registered for translation in includes/textfortr.php.
 			} elseif(isset($options[$key])){
 				$for_trarray[$key] = self::translated_text($options[$key]);
 			} else {
-				$for_trarray[$key] = __($for,'booking-calendar');
+				$for_trarray[$key] = __($for,'booking-calendar'); // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- $for is one of the fixed default texts listed above; each literal is registered for translation in includes/textfortr.php.
 			}
 		}
 		
@@ -1384,21 +1397,23 @@ class wpdevart_bc_Library {
         $extras_data = $this->get_extra_data($data['extras'], $data['calendar_id'], $data['price']);
 		$cur_pos = (isset($options['currency_pos']) && $options['currency_pos'] == "before") ? "before" : "after";
 		$currency = $data['currency'];
-		if(isset($data['sale_percent']) && !empty($data['sale_percent'])){
+		/* numbers only: values stored by older versions may not be numeric */
+		$data['sale_percent'] = isset($data['sale_percent']) && is_numeric($data['sale_percent']) ? $data['sale_percent'] : '';
+		if(!empty($data['sale_percent'])){
 			if($data['sale_type'] == "percent"){
-				$sale_percent_value = ($data['sale_percent'] != "100") ? (($data['total_price'] * 100) / (100 - $data['sale_percent'])) : $data['price'];
+				$sale_percent_value = (floatval($data['sale_percent']) != 100) ? ((floatval($data['total_price']) * 100) / (100 - floatval($data['sale_percent']))) : $data['price'];
 				$sale_percent_html = (($cur_pos == "before" ? $currency : '') . $sale_percent_value . ($cur_pos == "after" ? $currency : '')) . " - " . $data['sale_percent'] . "% = ";
 			} else {
-				$sale_percent_value = $data['total_price'] + $data['sale_percent'];
+				$sale_percent_value = floatval($data['total_price']) + floatval($data['sale_percent']);
 				$sale_percent_html = (($cur_pos == "before" ? $currency : '') . $sale_percent_value . ($cur_pos == "after"  ? $currency : '')) . " - " . ($cur_pos == "before" ? $currency : '') . $data['sale_percent'] . ($cur_pos == "after" ? $currency : '') ." = ";
 			}
 		}
 		if($data['check_in']) {
-			$check_in = date($options["date_format"], strtotime($data['check_in']));
-			$check_out = date($options["date_format"], strtotime($data['check_out']));
+			$check_in = gmdate($options["date_format"], strtotime($data['check_in']));
+			$check_out = gmdate($options["date_format"], strtotime($data['check_out']));
 			$res_day = $check_in. "-" .$check_out;
 		} else {
-			$res_day = date($options["date_format"], strtotime($data['single_day']));
+			$res_day = gmdate($options["date_format"], strtotime($data['single_day']));
 		}
 		$hide_price = (isset($options['hide_price']) && $options['hide_price'] == "on") ? true : false;
 		if(isset($data['start_hour']) && $data['start_hour'] != ""){
@@ -1428,9 +1443,9 @@ class wpdevart_bc_Library {
 			$form .= "<caption style='text-align:left;'>".__('Contact Information','booking-calendar')."</caption>";
 			foreach($form_data as $form_fild_data) {
 				if($form_fild_data['type'] == 'countries' && trim($form_fild_data['value']) != "") {
-					$form .= "<tr><td style='padding: 4px 7px;'>". self::translated_text($form_fild_data["label"],$data['lang']) ."</td> <td style='padding: 4px 7px;'>". $countries[$form_fild_data["value"]] ."</td></tr>";
+					$form .= "<tr><td style='padding: 4px 7px;'>". self::translated_text($form_fild_data["label"],$data['lang']) ."</td> <td style='padding: 4px 7px;'>". esc_html( isset( $countries[$form_fild_data["value"]] ) ? $countries[$form_fild_data["value"]] : '' ) ."</td></tr>";
 				}else {
-					$form .= "<tr><td style='padding: 4px 7px;'>". self::translated_text($form_fild_data["label"],$data['lang']) ."</td> <td style='padding: 4px 7px;'>". $form_fild_data["value"] ."</td></tr>";
+					$form .= "<tr><td style='padding: 4px 7px;'>". self::translated_text($form_fild_data["label"],$data['lang']) ."</td> <td style='padding: 4px 7px;'>". esc_html( $form_fild_data["value"] ) ."</td></tr>";
 				}
 			}
 			$form .= "</table>";
@@ -1677,7 +1692,7 @@ class wpdevart_bc_Library {
 	
 	private function get_calendar_title($cal_id) {
 		global $wpdb;
-		$title = $wpdb->get_var($wpdb->prepare('SELECT title FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id="%d"', $cal_id));
+		$title = $wpdb->get_var($wpdb->prepare('SELECT title FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id=%d', $cal_id));
 	   
 		return $title;
 	}
@@ -1686,8 +1701,8 @@ class wpdevart_bc_Library {
 		global $wpdb;
 		if($form) {
 			$form_value = json_decode($form, true);
-			$form_id = $wpdb->get_var($wpdb->prepare('SELECT form_id FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id="%d"', $cal_id));
-			$form_info = $wpdb->get_var($wpdb->prepare('SELECT data FROM ' . $wpdb->prefix . 'wpdevart_forms WHERE id="%d"', $form_id));
+			$form_id = $wpdb->get_var($wpdb->prepare('SELECT form_id FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id=%d', $cal_id));
+			$form_info = $wpdb->get_var($wpdb->prepare('SELECT data FROM ' . $wpdb->prefix . 'wpdevart_forms WHERE id=%d', $form_id));
 			$form_info = json_decode($form_info, true);
 			if(isset($form_info['apply']) || isset($form_info['save']))	{
 				array_shift($form_info);
@@ -1717,8 +1732,8 @@ class wpdevart_bc_Library {
 		}
 		if($extra) {
 			$extras_value = json_decode($extra, true);
-			$extra_id = $wpdb->get_var($wpdb->prepare('SELECT extra_id FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id="%d"', $cal_id));
-			$extra_info = $wpdb->get_var($wpdb->prepare('SELECT data FROM ' . $wpdb->prefix . 'wpdevart_extras WHERE id="%d"', $extra_id));
+			$extra_id = $wpdb->get_var($wpdb->prepare('SELECT extra_id FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id=%d', $cal_id));
+			$extra_info = $wpdb->get_var($wpdb->prepare('SELECT data FROM ' . $wpdb->prefix . 'wpdevart_extras WHERE id=%d', $extra_id));
 			$extra_info = $extra_info?json_decode($extra_info, true):array();
 			
 			if(isset($extra_info['apply']) || isset($extra_info['save']))	{

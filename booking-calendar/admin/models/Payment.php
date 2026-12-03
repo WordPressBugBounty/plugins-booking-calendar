@@ -1,14 +1,15 @@
 <?php
+/* phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- queries on this plugin's own custom tables; there is no WordPress API for them. */
 class wpdevart_bc_ModelPayments {
 
 	public function get_payment($res_id) {
 		global $wpdb;
-		$row = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_payments WHERE 	res_id="%d"', $res_id), ARRAY_A);
+		$row = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_payments WHERE 	res_id=%d', $res_id), ARRAY_A);
 		return $row;
 	}
 	public function get_reservation_row($id) {
 		global $wpdb;
-		$row = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_reservations WHERE id="%d"', $id), ARRAY_A);
+		$row = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_reservations WHERE id=%d', $id), ARRAY_A);
 		return $row;
 	}
 
@@ -16,7 +17,7 @@ class wpdevart_bc_ModelPayments {
 
 	public function get_setting_rows($id) {
 		global $wpdb;
-		$row = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_themes WHERE id="%d"', $id));
+		$row = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_themes WHERE id=%d', $id));
 		if ($row) {
 			$theme_option = json_decode($row->value, true);
 		} else {
@@ -25,14 +26,21 @@ class wpdevart_bc_ModelPayments {
 		return $theme_option;
 	}
 
+	/* Settings (theme options) of the calendar a reservation belongs to. */
+	public function get_calendar_theme_option($cal_id) {
+		global $wpdb;
+		$theme_id = $wpdb->get_var($wpdb->prepare('SELECT theme_id FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id=%d', $cal_id));
+		return $theme_id ? $this->get_setting_rows((int) $theme_id) : array();
+	}
+
 	/*############  Form data function ################*/
 
 	public function get_form_data($form, $cal_id) {
 		global $wpdb;
 		if ($form) {
 			$form_value = json_decode($form, true);
-			$form_id = $wpdb->get_var($wpdb->prepare('SELECT form_id FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id="%d"', $cal_id));
-			$form_info = $wpdb->get_var($wpdb->prepare('SELECT data FROM ' . $wpdb->prefix . 'wpdevart_forms WHERE id="%d"', $form_id));
+			$form_id = $wpdb->get_var($wpdb->prepare('SELECT form_id FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id=%d', $cal_id));
+			$form_info = $wpdb->get_var($wpdb->prepare('SELECT data FROM ' . $wpdb->prefix . 'wpdevart_forms WHERE id=%d', $form_id));
 			$form_info = json_decode($form_info, true);
 			if (isset($form_info['apply']) || isset($form_info['save'])) {
 				array_shift($form_info);
@@ -61,8 +69,8 @@ class wpdevart_bc_ModelPayments {
 		}
 		if ($extra) {
 			$extras_value = json_decode($extra, true);
-			$extra_id = $wpdb->get_var($wpdb->prepare('SELECT extra_id FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id="%d"', $cal_id));
-			$extra_info = $wpdb->get_var($wpdb->prepare('SELECT data FROM ' . $wpdb->prefix . 'wpdevart_extras WHERE id="%d"', $extra_id));
+			$extra_id = $wpdb->get_var($wpdb->prepare('SELECT extra_id FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id=%d', $cal_id));
+			$extra_info = $wpdb->get_var($wpdb->prepare('SELECT data FROM ' . $wpdb->prefix . 'wpdevart_extras WHERE id=%d', $extra_id));
 			$extra_info = json_decode($extra_info, true);
 			if (isset($extra_info['apply']) || isset($extra_info['save'])) {
 				array_shift($extra_info);
@@ -87,7 +95,7 @@ class wpdevart_bc_ModelPayments {
 
 	public function get_calendar_title($cal_id) {
 		global $wpdb;
-		$row = $wpdb->get_var($wpdb->prepare('SELECT title FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id="%d"', $cal_id));
+		$row = $wpdb->get_var($wpdb->prepare('SELECT title FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id=%d', $cal_id));
 		return $row;
 	}
 }

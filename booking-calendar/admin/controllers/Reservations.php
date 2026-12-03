@@ -1,4 +1,5 @@
 <?php
+/* phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- queries on this plugin's own custom tables; there is no WordPress API for them. */
 class wpdevart_bc_ControllerReservations {
 	private $model;
 	private $view;
@@ -34,13 +35,13 @@ class wpdevart_bc_ControllerReservations {
 	}
 
 	private function delete($id) {
-		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce($_POST['_wpdevart_bc_nonce'], 'action_item')) {
+		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['_wpdevart_bc_nonce'])), 'action_item')) {
 			die('Sorry, your nonce did not verify.');
 		}
 		global $wpdb;
 		$send_mail = array();
 		$res_status = $this->model->get_reservation_row($id);
-		$delete_res = $wpdb->query($wpdb->prepare('DELETE FROM ' . $wpdb->prefix . 'wpdevart_reservations WHERE id="%d"', $id));
+		$delete_res = $wpdb->query($wpdb->prepare('DELETE FROM ' . $wpdb->prefix . 'wpdevart_reservations WHERE id=%d', $id));
 		if ($delete_res) {
 			if ($res_status["status"] == "approved") {
 				$this->change_date_avail_count($id, false, $res_status);
@@ -58,24 +59,24 @@ class wpdevart_bc_ControllerReservations {
 
 	private function save($id) {
 		$calendar_id = wpdevart_bc_Library::get_value("calendar_id", 0);
-		if (isset($_POST["wpdevart-submit" . $id])) {
+		if (isset($_POST["wpdevart-submit" . $id])) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- only tests whether the public booking form (no nonce by design, see includes/main_class.php) was submitted; no value is read and wpdevart_booking_calendar() is called without form data, so no reservation is saved here.
 			$booking_obg = new wpdevart_bc_calendar();
 			$result = $booking_obg->wpdevart_booking_calendar($calendar_id);
-			echo $result;
+			echo $result; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- calendar/booking-form HTML from wpdevart_Main (includes/main_class.php, includes/booking_class.php), which escape every dynamic value where the markup is built; it holds <form>, <input>, <script> and data-* markup that wp_kses would strip.
 		}
 		$this->display_reservations();
 	}
 
 	private function delete_selected() {
-		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce($_POST['_wpdevart_bc_nonce'], 'action_item')) {
+		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['_wpdevart_bc_nonce'])), 'action_item')) {
 			die('Sorry, your nonce did not verify.');
 		}
 		global $wpdb;
 		$send_mail = array();
-		$check_for_action = (isset($_POST['check_for_action']) ? ($_POST['check_for_action']) : '');
+		$check_for_action = (isset($_POST['check_for_action']) ? array_map('intval', (array) wp_unslash($_POST['check_for_action'])) : '');
 		foreach ($check_for_action as $check) {
 			$res_status = $this->model->get_reservation_row($check);
-			$delete_res = $wpdb->query($wpdb->prepare('DELETE FROM ' . $wpdb->prefix . 'wpdevart_reservations WHERE id="%d"', $check));
+			$delete_res = $wpdb->query($wpdb->prepare('DELETE FROM ' . $wpdb->prefix . 'wpdevart_reservations WHERE id=%d', $check));
 			if ($delete_res) {
 				if ($res_status["status"] == "approved") {
 					$this->change_date_avail_count($check, false, $res_status);
@@ -89,12 +90,12 @@ class wpdevart_bc_ControllerReservations {
 	}
 
 	private function approve_selected() {
-		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce($_POST['_wpdevart_bc_nonce'], 'action_item')) {
+		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['_wpdevart_bc_nonce'])), 'action_item')) {
 			die('Sorry, your nonce did not verify.');
 		}
 		global $wpdb;
 		$send_mail = array();
-		$check_for_action = (isset($_POST['check_for_action']) ? ($_POST['check_for_action']) : '');
+		$check_for_action = (isset($_POST['check_for_action']) ? array_map('intval', (array) wp_unslash($_POST['check_for_action'])) : '');
 		foreach ($check_for_action as $check) {
 			$update_res = $wpdb->update(
 				$wpdb->prefix . 'wpdevart_reservations',
@@ -116,12 +117,12 @@ class wpdevart_bc_ControllerReservations {
 	}
 
 	private function canceled_selected() {
-		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce($_POST['_wpdevart_bc_nonce'], 'action_item')) {
+		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['_wpdevart_bc_nonce'])), 'action_item')) {
 			die('Sorry, your nonce did not verify.');
 		}
 		global $wpdb;
 		$send_mail = array();
-		$check_for_action = (isset($_POST['check_for_action']) ? ($_POST['check_for_action']) : '');
+		$check_for_action = (isset($_POST['check_for_action']) ? array_map('intval', (array) wp_unslash($_POST['check_for_action'])) : '');
 		foreach ($check_for_action as $check) {
 			$res_status = $this->model->get_reservation_row($check);
 			$update_res = $wpdb->update(
@@ -145,12 +146,12 @@ class wpdevart_bc_ControllerReservations {
 	}
 
 	private function reject_selected() {
-		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce($_POST['_wpdevart_bc_nonce'], 'action_item')) {
+		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['_wpdevart_bc_nonce'])), 'action_item')) {
 			die('Sorry, your nonce did not verify.');
 		}
 		global $wpdb;
 		$send_mail = array();
-		$check_for_action = (isset($_POST['check_for_action']) ? ($_POST['check_for_action']) : '');
+		$check_for_action = (isset($_POST['check_for_action']) ? array_map('intval', (array) wp_unslash($_POST['check_for_action'])) : '');
 		foreach ($check_for_action as $check) {
 			$res_status = $this->model->get_reservation_row($check);
 			$update_res = $wpdb->update(
@@ -175,7 +176,7 @@ class wpdevart_bc_ControllerReservations {
 
 
 	private function approve($id) {
-		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce($_POST['_wpdevart_bc_nonce'], 'action_item')) {
+		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['_wpdevart_bc_nonce'])), 'action_item')) {
 			die('Sorry, your nonce did not verify.');
 		}
 		global $wpdb;
@@ -199,7 +200,7 @@ class wpdevart_bc_ControllerReservations {
 	}
 
 	private function canceled($id) {
-		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce($_POST['_wpdevart_bc_nonce'], 'action_item')) {
+		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['_wpdevart_bc_nonce'])), 'action_item')) {
 			die('Sorry, your nonce did not verify.');
 		}
 		global $wpdb;
@@ -224,7 +225,7 @@ class wpdevart_bc_ControllerReservations {
 		$this->display_reservations(0, $send_mail);
 	}
 	private function reject($id) {
-		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce($_POST['_wpdevart_bc_nonce'], 'action_item')) {
+		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['_wpdevart_bc_nonce'])), 'action_item')) {
 			die('Sorry, your nonce did not verify.');
 		}
 		global $wpdb;
@@ -249,7 +250,7 @@ class wpdevart_bc_ControllerReservations {
 		$this->display_reservations(0, $send_mail);
 	}
 	private function mark_read($id) {
-		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce($_POST['_wpdevart_bc_nonce'], 'action_item')) {
+		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['_wpdevart_bc_nonce'])), 'action_item')) {
 			die('Sorry, your nonce did not verify.');
 		}
 		global $wpdb;
@@ -263,14 +264,13 @@ class wpdevart_bc_ControllerReservations {
 		$this->display_reservations(0, array());
 	}
 	private function mark_read_selected($id) {
-		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce($_POST['_wpdevart_bc_nonce'], 'action_item')) {
+		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['_wpdevart_bc_nonce'])), 'action_item')) {
 			die('Sorry, your nonce did not verify.');
 		}
 		global $wpdb;
 		if (isset($_POST['check_for_action'])) {
-			$check_for_action = (isset($_POST['check_for_action']) ? ($_POST['check_for_action']) : '');
-			$check_ids = implode(",", $check_for_action);
-			$update_res = $wpdb->query($wpdb->prepare('UPDATE ' . $wpdb->prefix . 'wpdevart_reservations SET is_new=0 WHERE id IN (%s)', $check_ids));
+			$check_for_action = (isset($_POST['check_for_action']) ? array_map('intval', (array) wp_unslash($_POST['check_for_action'])) : '');
+			$update_res = $wpdb->query($wpdb->prepare('UPDATE ' . $wpdb->prefix . 'wpdevart_reservations SET is_new=0 WHERE id IN (' . implode(',', array_fill(0, count($check_for_action), '%d')) . ')', $check_for_action));
 		}
 		$this->display_reservations(0, array());
 	}
@@ -279,10 +279,10 @@ class wpdevart_bc_ControllerReservations {
 		$calendar_id = wpdevart_bc_Library::get_value("calendar_id", 0);
 		$reservations = $this->model->get_reservations_for_export();
 
-		$form_id = $wpdb->get_var($wpdb->prepare('SELECT form_id FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id="%d"', $calendar_id));
-		$form_info = $wpdb->get_var($wpdb->prepare('SELECT data FROM ' . $wpdb->prefix . 'wpdevart_forms WHERE id="%d"', $form_id));
-		$extra_id = $wpdb->get_var($wpdb->prepare('SELECT extra_id FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id="%d"', $calendar_id));
-		$extra_info = $wpdb->get_var($wpdb->prepare('SELECT data FROM ' . $wpdb->prefix . 'wpdevart_extras WHERE id="%d"', $extra_id));
+		$form_id = $wpdb->get_var($wpdb->prepare('SELECT form_id FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id=%d', $calendar_id));
+		$form_info = $wpdb->get_var($wpdb->prepare('SELECT data FROM ' . $wpdb->prefix . 'wpdevart_forms WHERE id=%d', $form_id));
+		$extra_id = $wpdb->get_var($wpdb->prepare('SELECT extra_id FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id=%d', $calendar_id));
+		$extra_info = $wpdb->get_var($wpdb->prepare('SELECT data FROM ' . $wpdb->prefix . 'wpdevart_extras WHERE id=%d', $extra_id));
 		$theme_value = $this->model->get_theme_rows();
 		$currency = (is_array($theme_value) && isset($theme_value['currency'])) ? $theme_value['currency'] : 'USD';
 		$currency = wpdevart_bc_get_currency($currency);
@@ -312,16 +312,8 @@ class wpdevart_bc_ControllerReservations {
 				"date_created" => "Created Date"
 			), $form_lables, $extra_lables);
 
-			$upload_direct = wp_upload_dir();
-			$booking_path = $upload_direct['basedir'] . '/booking_calendar';
-			if (!is_dir($booking_path)) {
-				mkdir($booking_path, 0777);
-			}
-			$temp = $booking_path . '/' . $title . '.txt';
-			if (file_exists($temp)) {
-				unlink($temp);
-			}
-			$output = fopen($temp, "a");
+			/* the CSV is built in memory (no temporary file in the uploads folder) */
+			$output = fopen('php://temp', 'w+'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- in-memory php://temp stream for fputcsv(), no file is written to disk (WP_Filesystem has no stream API).
 
 			foreach ($col_names as $i => $name) {
 				$col_names[$i] = ltrim($name, '=+-@');
@@ -335,17 +327,15 @@ class wpdevart_bc_ControllerReservations {
 				fputcsv($output, $record, ",");
 			}
 
-			fclose($output);
-			$txtfile = fopen($temp, "r");
-			$txtfilecontent = fread($txtfile, filesize($temp));
-			fclose($txtfile);
-			$filename = $title . "_" . date('Ymd') . ".csv";
+			rewind($output);
+			$txtfilecontent = stream_get_contents($output);
+			fclose($output); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- closes the in-memory php://temp stream opened above.
+			$filename = str_replace(array('"', "\r", "\n", '/', chr(92)), '', $title) . "_" . gmdate('Ymd') . ".csv";
 			header('Content-Encoding: UTF-8');
 			header('content-type: application/csv; charset=UTF-8');
 			header("Content-Disposition: attachment; filename=\"$filename\"");
 			echo "\xEF\xBB\xBF";
-			echo $txtfilecontent;
-			unlink($temp);
+			echo $txtfilecontent; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- body of a CSV file download (Content-Disposition: attachment), not HTML; built with fputcsv() above with formula prefixes stripped, HTML escaping would corrupt the data.
 		}
 	}
 
@@ -370,7 +360,7 @@ class wpdevart_bc_ControllerReservations {
 				if (isset($theme_rows["price_for_night"]) && $theme_rows["price_for_night"] == "on"  && $i == $date_diff) {
 					continue;
 				}
-				$day = date('Y-m-d', strtotime($start_date . " +" . $i . " day"));
+				$day = gmdate('Y-m-d', strtotime($start_date . " +" . $i . " day"));
 				$unique_id = $cal_id . "_" . $day;
 				$day_data = json_decode($this->model->get_date_data($unique_id), true);
 				if ($approve === true) {

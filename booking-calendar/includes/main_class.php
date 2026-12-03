@@ -1,4 +1,5 @@
 <?php
+/* phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- queries on this plugin's own custom tables; there is no WordPress API for them. */
 class wpdevart_Main {
 	
 	private $reservation_model;
@@ -16,7 +17,7 @@ class wpdevart_Main {
 	private $widget;
 	
 	public function __construct($id = 0, $widget = false){
-		$this->id = $id;
+		$this->id = intval($id);
 		$this->widget = $widget;
 		$this->require_files();
 		$this->reservation_model = new wpdevart_bc_ModelReservations();
@@ -81,37 +82,44 @@ class wpdevart_Main {
 		$request_message = "";	
 		$submit_message = "";	
 		$booking_calendar = "";
-		if(isset($_POST["resid_".$this->booking_id]))
-			$res_id = $_POST["resid_".$this->booking_id];
+		$res_id = intval($res_id);
+		/* public booking/payment form: access to a reservation is authorised by its HMAC token (res_token_N), not by a nonce */
+		if(isset($_POST["resid_".$this->booking_id])) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- authorised by the reservation token below.
+			$post_resid = intval($_POST["resid_".$this->booking_id]); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- authorised by the reservation token below.
+			$post_token = isset($_POST["res_token_".$this->booking_id]) ? sanitize_text_field(wp_unslash($_POST["res_token_".$this->booking_id])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- the reservation token itself.
+			if($post_resid > 0 && $post_token !== '' && hash_equals(self::generate_reservation_token($post_resid), $post_token)) {
+				$res_id = $post_resid;
+			}
+		}
 		$res = $this->reservation_model->get_reservation_row($res_id);
 		$cal_name = $this->calendar_model->get_calendar_rows($id);
-		if(isset($_POST["payment_type_".$this->booking_id])) { 
-		    $update_result = $this->update_reservation($_POST,$this->booking_id);
+		if(isset($_POST["payment_type_".$this->booking_id])) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- public payment form (no nonce): the update is authorised by the per-reservation HMAC token checked in update_reservation().
+		    $update_result = $this->update_reservation($_POST,$this->booking_id); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- authorised by the reservation token checked in update_reservation().
 			if ( $update_result === false ) {
 				// Token verification failed — do not proceed with payment flow
-			} elseif($_POST["payment_type_".$this->booking_id] == "pay_in_cash"){ 
+			} elseif($_POST["payment_type_".$this->booking_id] == "pay_in_cash"){ // phpcs:ignore WordPress.Security.NonceVerification.Missing -- only reached after update_reservation() accepted the reservation token.
 			
 				wpdevart_bc_Library::wpdevart_redirect(esc_url($this->theme_option["redirect_url_successful"]));
 				
-			} elseif($_POST["payment_type_".$this->booking_id] == "paypal") {
+			} elseif($_POST["payment_type_".$this->booking_id] == "paypal") { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- only reached after update_reservation() accepted the reservation token.
 				//require_once(WPDEVART_PLUGIN_DIR.'includes/payments.php');
 				new WpdevartPayments($this->theme_option,$this->booking_id,$id,$res,$cal_name["title"]);
 				//wpdevart_bc_Library::wpdevart_redirect($url);
 			}
 		}		
 		if(isset($this->theme_option['delete_prev_date']) && $this->theme_option['delete_prev_date'] == "on") {
-			$day = date( 'Y-m-d', strtotime("last day"));
-			$wpdb->query($wpdb->prepare("DELETE FROM ".$wpdb->prefix . "wpdevart_dates WHERE calendar_id= %d AND  day BETWEEN '1970-01-01' AND '%s'",	array( $id, $day ) ) );
-			$wpdb->query($wpdb->prepare("DELETE FROM ".$wpdb->prefix . "wpdevart_reservations WHERE calendar_id = %d AND  (single_day BETWEEN '1970-01-01' AND '%s' OR (check_in BETWEEN '1970-01-01' AND '%s' AND  check_out BETWEEN '1970-01-01' AND '%s'))" ,array( $id, $day, $day, $day) ) );
+			$day = gmdate( 'Y-m-d', strtotime("last day"));
+			$wpdb->query($wpdb->prepare("DELETE FROM ".$wpdb->prefix . "wpdevart_dates WHERE calendar_id= %d AND  day BETWEEN '1970-01-01' AND %s",	array( $id, $day ) ) );
+			$wpdb->query($wpdb->prepare("DELETE FROM ".$wpdb->prefix . "wpdevart_reservations WHERE calendar_id = %d AND  (single_day BETWEEN '1970-01-01' AND %s OR (check_in BETWEEN '1970-01-01' AND %s AND  check_out BETWEEN '1970-01-01' AND %s))" ,array( $id, $day, $day, $day) ) );
 		}
 		$for_trarray = $this->text_for_tr();	
 			
 		
-		if ($date == '' && !isset( $_REQUEST['date'] )) {
-			$date = date( 'Y-m-d' );
+		if ($date == '' && !isset( $_REQUEST['date'] )) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only: the date only selects the displayed month.
+			$date = gmdate( 'Y-m-d' );
 		}
-		if (isset( $_REQUEST['date'] ) && $_REQUEST['date'] != '') {
-			$date = $_REQUEST['date'];
+		if (isset( $_REQUEST['date'] ) && $_REQUEST['date'] != '') { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only: the date only selects the displayed month.
+			$date = sanitize_text_field( wp_unslash( $_REQUEST['date'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only: the date only selects the displayed month.
 		}
 		/* Default year and month */
 		if(isset($this->theme_option["default_month"]) && $this->theme_option["default_month"] != 0 && ($ajax == false || isset($data["wpdevart-submit".$submit]))) {
@@ -133,11 +141,11 @@ class wpdevart_Main {
 		if ($date != '') {
 			$date = $date;
 		}
-		$date  = date('Y-m-d', strtotime( $date ));
+		$date  = gmdate('Y-m-d', strtotime( $date ));
 		$calendar_start = new wpdevart_bc_BookingCalendar($date, $res, $id, $this->theme_option, $this->calendar_data, $this->form_option, $this->extra_field,array(),false,$this->widget,$for_trarray);
 		
 		if(isset($hours['hours']) && $hours['hours'] == "true") {
-			echo $calendar_start->booking_calendar_hours($hours['date']); 
+			echo $calendar_start->booking_calendar_hours($hours['date']); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML built by wpdevart_bc_BookingCalendar::booking_calendar_hours(), every dynamic part is escaped there (esc_attr/esc_html/wp_kses_post, currency symbol from the fixed list).
 			die();
 		}
 		if(isset($data["wpdevart-submit".$submit])){
@@ -237,42 +245,43 @@ class wpdevart_Main {
 			}
 		}
 		if (!$ajax) { 
-			$min = (isset($this->theme_option["min_days"]) && $this->theme_option["min_days"] != '') ? $this->theme_option["min_days"] : 1;
-			$max = (isset($this->theme_option["max_days"]) && $this->theme_option["max_days"] != '') ? $this->theme_option["max_days"] : 1000;
-			$min_hour = (isset($this->theme_option["min_hours"]) && $this->theme_option["min_hours"] != '') ? $this->theme_option["min_hours"] : 1;
-			$max_hour = (isset($this->theme_option["max_hours"]) && $this->theme_option["max_hours"] != '') ? $this->theme_option["max_hours"] : 1000;
+			$min = (isset($this->theme_option["min_days"]) && $this->theme_option["min_days"] != '') ? intval($this->theme_option["min_days"]) : 1;
+			$max = (isset($this->theme_option["max_days"]) && $this->theme_option["max_days"] != '') ? intval($this->theme_option["max_days"]) : 1000;
+			$min_hour = (isset($this->theme_option["min_hours"]) && $this->theme_option["min_hours"] != '') ? intval($this->theme_option["min_hours"]) : 1;
+			$max_hour = (isset($this->theme_option["max_hours"]) && $this->theme_option["max_hours"] != '') ? intval($this->theme_option["max_hours"]) : 1000;
+			$json_flags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
 		?>
 		<script>
-			var wpdevartBooking<?php echo $this->booking_id; ?> = {
-				booking_id : <?php echo $this->booking_id; ?>,
+			var wpdevartBooking<?php echo (int) $this->booking_id; ?> = {
+				booking_id : <?php echo (int) $this->booking_id; ?>,
 				hours_enabled : <?php echo ((isset($this->theme_option['hours_enabled']) && $this->theme_option['hours_enabled'] == "on") ? 1 : 0 ); ?>,
 				booking_widget : <?php echo ((isset($this->widget) && $this->widget == true) ? 1 : 0 ); ?>,
 				show_day_info_on_hover : <?php echo ((isset($this->theme_option['show_day_info_on_hover']) && $this->theme_option['show_day_info_on_hover'] == 'on') ? 1 : 0 ); ?>,
 				cal_animation_type : "<?php echo ((isset($this->theme_option['cal_animation_type']) && $this->theme_option['cal_animation_type'] != 'none') ? "animation_calendar" : "" ); ?>",
 				booking_widget : <?php echo ((isset($this->widget) && $this->widget == true) ? 1 : 0 ); ?>,
-				total : "<?php echo $for_trarray["for_total"]; ?>",
-				price : "<?php echo $for_trarray["for_price"]; ?>",
-				offset : <?php echo ((isset($this->theme_option["scroll_offset"]) && $this->theme_option["scroll_offset"] != '') ? $this->theme_option["scroll_offset"] : 0); ?>,
+				total : <?php echo wp_json_encode($for_trarray["for_total"], $json_flags); ?>,
+				price : <?php echo wp_json_encode($for_trarray["for_price"], $json_flags); ?>,
+				offset : <?php echo ((isset($this->theme_option["scroll_offset"]) && $this->theme_option["scroll_offset"] != '') ? intval($this->theme_option["scroll_offset"]) : 0); ?>,
 				position : "<?php echo ((isset($this->theme_option["currency_pos"]) && $this->theme_option["currency_pos"] == 'before') ? "before" : "after"); ?>",
 				night : <?php echo ((isset($this->theme_option["price_for_night"]) && $this->theme_option["price_for_night"] == 'on') ? 1 : 0); ?>,
-				id : <?php echo $id; ?>,
-				capcha_error : "<?php echo $for_trarray["for_capcha"]; ?>",
-				conditions : '<?php echo ((isset($this->theme_option["sale_conditions"]) && $this->theme_option["sale_conditions"] != '') ? json_encode($this->theme_option["sale_conditions"]) : ""); ?>',
-				hours_conditions : '<?php echo ((isset($this->theme_option["hours_sale_conditions"]) && $this->theme_option["hours_sale_conditions"] != '') ? json_encode($this->theme_option["hours_sale_conditions"]) : ""); ?>',
+				id : <?php echo intval($id); ?>,
+				capcha_error : <?php echo wp_json_encode($for_trarray["for_capcha"], $json_flags); ?>,
+				conditions : '<?php echo ((isset($this->theme_option["sale_conditions"]) && $this->theme_option["sale_conditions"] != '') ? wp_json_encode($this->theme_option["sale_conditions"], $json_flags) : ""); ?>',
+				hours_conditions : '<?php echo ((isset($this->theme_option["hours_sale_conditions"]) && $this->theme_option["hours_sale_conditions"] != '') ? wp_json_encode($this->theme_option["hours_sale_conditions"], $json_flags) : ""); ?>',
 				hide_price : <?php echo ((isset($this->theme_option['hide_price']) && $this->theme_option['hide_price'] == "on") ? 1 : 0 ); ?>,
-				max_item : "<?php echo ((isset($this->theme_option['max_item'])) ? $this->theme_option['max_item'] : "" ); ?>",
-				min_item : "<?php echo ((isset($this->theme_option['min_item'])) ? $this->theme_option['min_item'] : "" ); ?>",
-				error_days : "<?php echo $for_trarray["for_error_multi"]; ?>",
-				error_night : "<?php echo $for_trarray["for_night"]; ?>",
-				min : "<?php echo $min; ?>",
-				max : "<?php echo $max; ?>",
-				min_hour : "<?php echo $min_hour; ?>",
-				max_hour : "<?php echo $max_hour; ?>",
-				error_min_day : "<?php echo str_replace("[min]", $min, $for_trarray["for_min"]); ?>",
-				error_max_day : "<?php echo str_replace("[max]", $max, $for_trarray["for_max"]); ?>",
-				error_min_hour : "<?php echo str_replace("[min]", $min_hour, $for_trarray["for_min_hour"]); ?>",
-				error_max_hour : "<?php echo str_replace("[max]", $max_hour, $for_trarray["for_max_hour"]); ?>",
-				error_day : "<?php echo $for_trarray["for_error_single"]; ?>"
+				max_item : <?php echo wp_json_encode((isset($this->theme_option['max_item'])) ? (string) $this->theme_option['max_item'] : "", $json_flags); ?>,
+				min_item : <?php echo wp_json_encode((isset($this->theme_option['min_item'])) ? (string) $this->theme_option['min_item'] : "", $json_flags); ?>,
+				error_days : <?php echo wp_json_encode($for_trarray["for_error_multi"], $json_flags); ?>,
+				error_night : <?php echo wp_json_encode($for_trarray["for_night"], $json_flags); ?>,
+				min : "<?php echo (int) $min; ?>",
+				max : "<?php echo (int) $max; ?>",
+				min_hour : "<?php echo (int) $min_hour; ?>",
+				max_hour : "<?php echo (int) $max_hour; ?>",
+				error_min_day : <?php echo wp_json_encode(str_replace("[min]", $min, $for_trarray["for_min"]), $json_flags); ?>,
+				error_max_day : <?php echo wp_json_encode(str_replace("[max]", $max, $for_trarray["for_max"]), $json_flags); ?>,
+				error_min_hour : <?php echo wp_json_encode(str_replace("[min]", $min_hour, $for_trarray["for_min_hour"]), $json_flags); ?>,
+				error_max_hour : <?php echo wp_json_encode(str_replace("[max]", $max_hour, $for_trarray["for_max_hour"]), $json_flags); ?>,
+				error_day : <?php echo wp_json_encode($for_trarray["for_error_single"], $json_flags) . "\r\n"; ?>
 			};
 		</script>
 		<?php
@@ -283,20 +292,20 @@ class wpdevart_Main {
 		    $class .= (isset($this->theme_option['cal_animation_type']) && $this->theme_option['cal_animation_type'] != 'none') ? " animation_calendar" : "";
 			$class .= (isset($this->theme_option['layout']) && $this->theme_option['layout'] == "form_right") ? " form_right" : " form_below";
 		    
-			$booking_calendar .= "<div id='booking_calendar_main_container_" . $this->booking_id  . "' class='" . $class . "' data-total='".$for_trarray["for_total"]."' data-price='".$for_trarray["for_price"]."' data-offset='".((isset($this->theme_option["scroll_offset"]) && $this->theme_option["scroll_offset"] != '') ? $this->theme_option["scroll_offset"] : 0)."' data-position='".((isset($this->theme_option["currency_pos"]) && $this->theme_option["currency_pos"] == 'before') ? "before" : "after")."' data-night='".((isset($this->theme_option["price_for_night"]) && $this->theme_option["price_for_night"] == 'on') ? "1" : "0")."' data-id='" . $id . "' data-booking_id='" . $this->booking_id . "'>";
+			$booking_calendar .= "<div id='booking_calendar_main_container_" . $this->booking_id  . "' class='" . $class . "' data-total='".esc_attr($for_trarray["for_total"])."' data-price='".esc_attr($for_trarray["for_price"])."' data-offset='".((isset($this->theme_option["scroll_offset"]) && $this->theme_option["scroll_offset"] != '') ? intval($this->theme_option["scroll_offset"]) : 0)."' data-position='".((isset($this->theme_option["currency_pos"]) && $this->theme_option["currency_pos"] == 'before') ? "before" : "after")."' data-night='".((isset($this->theme_option["price_for_night"]) && $this->theme_option["price_for_night"] == 'on') ? "1" : "0")."' data-id='" . intval($id) . "' data-booking_id='" . $this->booking_id . "'>";
 			$booking_calendar .= "<div class='booking_calendar_container' id='booking_calendar_container_" . $this->booking_id  . "'><div class='wpdevart-load-overlay'><div class='wpdevart-load-image'><i class='fa fa-spinner fa-spin'></i></div></div>";
 		}	
 		if ((isset($this->theme_option['messages_pos']) && $this->theme_option['messages_pos'] == "top") || !isset($this->theme_option['messages_pos'])) {
 			if (isset($submit_message) && $submit_message != "") {
-				$booking_calendar .= "<div class='booking_calendar_message successfully_text_container'>".$submit_message."<span class='notice_text_close'><i class='fa fa-close'></i></span></div>";
+				$booking_calendar .= "<div class='booking_calendar_message successfully_text_container'>".esc_html($submit_message)."<span class='notice_text_close'><i class='fa fa-close'></i></span></div>";
 			}
 			if($request_message != "") {
-				$booking_calendar .= "<div class='successfully_text_container div-for-clear'>".$request_message."<span class='notice_text_close'><i class='fa fa-close'></i></span></div>";
+				$booking_calendar .= "<div class='successfully_text_container div-for-clear'>".esc_html($request_message)."<span class='notice_text_close'><i class='fa fa-close'></i></span></div>";
 			}
 			if(count($mail_error)) {
 				$booking_calendar .= '<div class="error_text_container div-for-clear email_error" style="display: block;"><span class="error_text">';
 				foreach($mail_error as $error) {
-					$booking_calendar .= $error. "</br>";
+					$booking_calendar .= esc_html($error). "</br>";
 				}
 				$booking_calendar .= '</span><span class="notice_text_close"><i class="fa fa-close"></i></span></div>';
 			}
@@ -309,11 +318,11 @@ class wpdevart_Main {
 		}	
 		$booking_calendar .= "<div class='booking_calendar_main'>";
 		if( isset($data["wpdevart-submit".$submit]) ){ 
-			if( isset($this->theme_option["show_booking_info"]) && $this->theme_option["show_booking_info"] == "on") {
+			if( isset($form_data) && isset($this->theme_option["show_booking_info"]) && $this->theme_option["show_booking_info"] == "on") {
 				$booking_calendar .= $this->show_reservation_info($form_data);
 			}
 			if(count($payments)) {
-				$booking_calendar .= '<div class="wpdevart_order"><form method="post" id="wpdevart_order_'.$submit.'" class="div-for-clear">';
+				$booking_calendar .= '<div class="wpdevart_order"><form method="post" id="wpdevart_order_'.esc_attr($submit).'" class="div-for-clear">';
 				
 				$class	= (!isset($this->theme_option["enable_billing_address"]) && !isset($this->theme_option["enable_shipping_address"])) ? "payment_submit" : "";
 				foreach($payments as $key=>$payment){
@@ -322,17 +331,17 @@ class wpdevart_Main {
 						$button_content = "<img src='" . esc_url($this->theme_option["paypal_image"]) . "'>";
 						$button_cl = "with_image";
 					} else{
-						$button_content = $for_trarray["for_".$key];
+						$button_content = esc_html($for_trarray["for_".$key]);
 					}
-					$booking_calendar .= '<button type="button" class="wpdevart-payment-button ' . $button_cl . ' ' . $class . '" id="'.$key.'" name="wpdevart-payment'.$submit.'" data-id="'.$submit.'" data-resid="'.(isset($form_data)? $form_data['id'] : "").'" data-themeid="'.$this->ids["theme_id"].'">'.$button_content .'</button>';
+					$booking_calendar .= '<button type="button" class="wpdevart-payment-button ' . $button_cl . ' ' . $class . '" id="'.$key.'" name="wpdevart-payment'.esc_attr($submit).'" data-id="'.esc_attr($submit).'" data-resid="'.(isset($form_data)? intval($form_data['id']) : "").'" data-themeid="'.intval($this->ids["theme_id"]).'">'.$button_content .'</button>';
 				}
 				$booking_calendar .= '<div class="wpdevart_order_wrap"></div>';
-				$booking_calendar .= '<div class="wpdevart_order_content" id="wpdevart_booking_form_'.$submit.'"></div>';
+				$booking_calendar .= '<div class="wpdevart_order_content" id="wpdevart_booking_form_'.esc_attr($submit).'"></div>';
 				$_resid_val = isset($form_data) ? intval($form_data['id']) : '';
 				$_res_token = isset($form_data) ? self::generate_reservation_token($form_data['id']) : '';
-				$booking_calendar .= '<input type="hidden" name="resid_'.$submit.'" value="'.$_resid_val.'">
-									  <input type="hidden" name="res_token_'.$submit.'" value="'.esc_attr($_res_token).'">
-									  <input type="hidden" name="payment_type_'.$submit.'" value="">
+				$booking_calendar .= '<input type="hidden" name="resid_'.esc_attr($submit).'" value="'.$_resid_val.'">
+									  <input type="hidden" name="res_token_'.esc_attr($submit).'" value="'.esc_attr($_res_token).'">
+									  <input type="hidden" name="payment_type_'.esc_attr($submit).'" value="">
 									  <input type="hidden" name="view" id="add" value="add">';
 				$booking_calendar .= '</form></div>';
 			}
@@ -346,15 +355,15 @@ class wpdevart_Main {
 			
 		    if (isset($this->theme_option['messages_pos']) && $this->theme_option['messages_pos'] == "bottom") {
 				if (isset($submit_message) && $submit_message != "") {
-					$booking_calendar .= "<div class='booking_calendar_message successfully_text_container'>".$submit_message."<span class='notice_text_close'><i class='fa fa-close'></i></span></div>";
+					$booking_calendar .= "<div class='booking_calendar_message successfully_text_container'>".esc_html($submit_message)."<span class='notice_text_close'><i class='fa fa-close'></i></span></div>";
 				}
 				if($request_message != "") {
-					$booking_calendar .= "<div class='successfully_text_container div-for-clear'>".$request_message."<span class='notice_text_close'><i class='fa fa-close'></i></span></div>";
+					$booking_calendar .= "<div class='successfully_text_container div-for-clear'>".esc_html($request_message)."<span class='notice_text_close'><i class='fa fa-close'></i></span></div>";
 				}
 				if(count($mail_error)) {
 					$booking_calendar .= '<div class="error_text_container div-for-clear email_error" style="display: block;"><span class="error_text">';
 					foreach($mail_error as $error) {
-						$booking_calendar .= $error. "</br>";
+						$booking_calendar .= esc_html($error). "</br>";
 					}
 					$booking_calendar .= '</span><span class="notice_text_close"><i class="fa fa-close"></i></span></div>';
 				}
@@ -365,7 +374,7 @@ class wpdevart_Main {
 			
 			
 			$booking_calendar .= "</div>";
-			if((!is_admin() || (isset($_GET["page"]) && $_GET["page"] == "wpdevart-reservations"))) {
+			if((!is_admin() || (isset($_GET["page"]) && $_GET["page"] == "wpdevart-reservations"))) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only: only decides whether the booking form is shown on the plugin's admin reservations page.
 				$class = "";
 				if(!isset($data["wpdevart-update".$submit])){
 					if(!isset($this->theme_option["show_form"])) {
@@ -407,37 +416,37 @@ class wpdevart_Main {
 	public function main_ajax(){
 		$selected = array();
 		$res_id = 0;
-		if(isset($_POST['wpdevart_link'])) {
-			$link = esc_html( $_POST['wpdevart_link'] );
+		if(isset($_POST['wpdevart_link'])) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_ajax() before this method is called.
+			$link = sanitize_text_field( wp_unslash( $_POST['wpdevart_link'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_ajax() before this method is called.
 			parse_str( $link, $link_arr );
 			$date = $link_arr['?date'];
 		}
 		
-		if(isset($_POST['wpdevart_id'])) {
-			$id = esc_html($_POST['wpdevart_id']);
+		if(isset($_POST['wpdevart_id'])) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_ajax() before this method is called.
+			$id = sanitize_text_field( wp_unslash( $_POST['wpdevart_id'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_ajax() before this method is called.
 		}
-		if(isset($_POST['wpdevart_reserv'])) {
-			$reserv = esc_html($_POST['wpdevart_reserv']);
+		if(isset($_POST['wpdevart_reserv'])) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_ajax() before this method is called.
+			$reserv = sanitize_text_field( wp_unslash( $_POST['wpdevart_reserv'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_ajax() before this method is called.
 		}
-		if(isset($_POST['wpdevart_selected'])) {
-			$selected["index"] = esc_html($_POST['wpdevart_selected']);
+		if(isset($_POST['wpdevart_selected'])) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_ajax() before this method is called.
+			$selected["index"] = sanitize_text_field( wp_unslash( $_POST['wpdevart_selected'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_ajax() before this method is called.
 		}
-		if(isset($_POST['wpdevart_selected_date'])) {
-			$selected["date"] = esc_html($_POST['wpdevart_selected_date']);
+		if(isset($_POST['wpdevart_selected_date'])) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_ajax() before this method is called.
+			$selected["date"] = sanitize_text_field( wp_unslash( $_POST['wpdevart_selected_date'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_ajax() before this method is called.
 		}
-		if(isset($_POST['wpdevart_hours'])) {
-			$selected['hours'] = esc_html($_POST['wpdevart_hours']);
+		if(isset($_POST['wpdevart_hours'])) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_ajax() before this method is called.
+			$selected['hours'] = sanitize_text_field( wp_unslash( $_POST['wpdevart_hours'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_ajax() before this method is called.
 		}
-		if(isset($_POST['wpdevart_reserv_id'])) {
-			$res_id = esc_html($_POST['wpdevart_reserv_id']);
+		if(isset($_POST['wpdevart_reserv_id']) && wpdevart_bc_Library::can_manage_reservations()) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_ajax() before this method is called.
+			$res_id = intval($_POST['wpdevart_reserv_id']); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_ajax() before this method is called.
 		}
 
-		if(isset($reserv) && $reserv == "true" && current_user_can('manage_options')) {
-			echo $this->main_booking_calendar_res($date,true);
+		if(isset($reserv) && $reserv == "true" && wpdevart_bc_Library::can_manage_reservations()) {
+			echo $this->main_booking_calendar_res($date,true); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- calendar HTML, every dynamic part is escaped where it is built (wpdevart_Main::main_booking_calendar() and wpdevart_bc_BookingCalendar).
 		} elseif(isset($selected['hours']) && $selected['hours'] == "true") {
-			echo $this->main_booking_calendar($id, $res_id,'',false,array(),array(),"",$selected);
+			echo $this->main_booking_calendar($id, $res_id,'',false,array(),array(),"",$selected); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- calendar HTML, every dynamic part is escaped where it is built (wpdevart_Main::main_booking_calendar() and wpdevart_bc_BookingCalendar).
 		} else {
-			echo $this->main_booking_calendar($id,0,$date,true,$selected);
+			echo $this->main_booking_calendar($id,0,$date,true,$selected); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- calendar HTML, every dynamic part is escaped where it is built (wpdevart_Main::main_booking_calendar() and wpdevart_bc_BookingCalendar).
 		}
 	}
 	
@@ -445,16 +454,16 @@ class wpdevart_Main {
 		$id = 0;
 		$data = array();
 		$submit = "";
-		if(isset($_POST['wpdevart_id'])) {
-			$id = esc_html($_POST['wpdevart_id']);
+		if(isset($_POST['wpdevart_id'])) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_form_ajax() before this method is called.
+			$id = sanitize_text_field( wp_unslash( $_POST['wpdevart_id'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_form_ajax() before this method is called.
 		}
-		if(isset($_POST['wpdevart_data'])) {
-			$data = json_decode(stripcslashes($_POST['wpdevart_data']),true);
+		if(isset($_POST['wpdevart_data'])) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_form_ajax() before this method is called.
+			$data = json_decode(wp_unslash($_POST['wpdevart_data']),true); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_form_ajax() before this method is called. The JSON fields are sanitized one by one in save_reserv() (sanitize_text_field / getData).
 		}
-		if(isset($_POST['wpdevart_submit'])) {
-			$submit = esc_html($_POST['wpdevart_submit']);
+		if(isset($_POST['wpdevart_submit'])) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_form_ajax() before this method is called.
+			$submit = sanitize_text_field( wp_unslash( $_POST['wpdevart_submit'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_form_ajax() before this method is called.
 		}
-		echo $this->main_booking_calendar($id,0,"",true,array(),$data,$submit);
+		echo $this->main_booking_calendar($id,0,"",true,array(),$data,$submit); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- calendar HTML, every dynamic part is escaped where it is built (wpdevart_Main::main_booking_calendar() and wpdevart_bc_BookingCalendar).
 	}
 	
 	
@@ -465,18 +474,18 @@ class wpdevart_Main {
 		$id = 0;
 		$selected_dates = array(); // main genereted days
 		$avaible_days_array = array();
-		if(isset($_GET['wpdevart_start_date']))
-			$start_date = date( 'Y-m-d', strtotime($_GET['wpdevart_start_date']));
+		if(isset($_GET['wpdevart_start_date'])) // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_get_interval_dates() before this method is called.
+			$start_date = gmdate( 'Y-m-d', strtotime( sanitize_text_field( wp_unslash( $_GET['wpdevart_start_date'] ) ) )); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_get_interval_dates() before this method is called.
 		else
 			die('0');
 		
-		if(isset($_GET['wpdevart_end_date']))
-			$end_date = date( 'Y-m-d', strtotime($_GET['wpdevart_end_date']));
+		if(isset($_GET['wpdevart_end_date'])) // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_get_interval_dates() before this method is called.
+			$end_date = gmdate( 'Y-m-d', strtotime( sanitize_text_field( wp_unslash( $_GET['wpdevart_end_date'] ) ) )); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_get_interval_dates() before this method is called.
 		else
 			die('0');
 		
-		if(isset($_GET['wpdevart_id']))
-			$id = $_GET['wpdevart_id'];
+		if(isset($_GET['wpdevart_id'])) // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_get_interval_dates() before this method is called.
+			$id = intval($_GET['wpdevart_id']); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_get_interval_dates() before this method is called.
 		else
 			die('0');
 		
@@ -487,7 +496,7 @@ class wpdevart_Main {
 		if($date_diff > 3500){
 			die("0");
 		}
-		$get_cur_call_all_dates = $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_dates WHERE calendar_id="%d"', $id),ARRAY_A);
+		$get_cur_call_all_dates = $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_dates WHERE calendar_id=%d', $id),ARRAY_A);
 		
 		foreach($get_cur_call_all_dates as $key => $value){
 			$jsoned_value = json_decode($value['data'],true);
@@ -497,11 +506,17 @@ class wpdevart_Main {
 		}
 		
 		for($i=0; $i <= $date_diff; $i++) {
-			$day = date( 'Y-m-d', strtotime($start_date. " +" . $i . " day" ));
-			$week_day = date('w', strtotime($start_date. " +" . $i . " day" ));
+			$day = gmdate( 'Y-m-d', strtotime($start_date. " +" . $i . " day" ));
+			$week_day = gmdate('w', strtotime($start_date. " +" . $i . " day" ));
 			if(!(isset($theme_option['unavailable_week_days']) && in_array($week_day,$theme_option['unavailable_week_days']))) {
 				if(false !== $key = array_search($day,$avaible_days_array)){
-					$selected_dates[] = $get_cur_call_all_dates[$key];
+					$day_row = $get_cur_call_all_dates[$key];
+					$day_row_data = json_decode($day_row['data'], true);
+					if(is_array($day_row_data)) {
+						unset($day_row_data['info_admin']);
+						$day_row['data'] = wp_json_encode($day_row_data);
+					}
+					$selected_dates[] = $day_row;
 				}else{
 					if(isset($theme_option['price_for_night']) && $theme_option['price_for_night'] == "on" && $date_diff == $i) {
 						continue;
@@ -520,34 +535,34 @@ class wpdevart_Main {
 		$themeid = 0;
 		$id = 0;
 		$type = "";
-		if(isset($_POST['wpdevart_data'])) {
-			$type = esc_html($_POST['wpdevart_data']);
+		if(isset($_POST['wpdevart_data'])) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_payment_ajax() before this method is called.
+			$type = sanitize_text_field( wp_unslash( $_POST['wpdevart_data'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_payment_ajax() before this method is called.
 		}
-		if(isset($_POST['wpdevart_id'])) {
-			$id = esc_html($_POST['wpdevart_id']);
+		if(isset($_POST['wpdevart_id'])) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_payment_ajax() before this method is called.
+			$id = sanitize_text_field( wp_unslash( $_POST['wpdevart_id'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_payment_ajax() before this method is called.
 		}
-		if(isset($_POST['wpdevart_resid'])) {
-			$resid = esc_html($_POST['wpdevart_resid']);
+		if(isset($_POST['wpdevart_resid'])) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_payment_ajax() before this method is called.
+			$resid = sanitize_text_field( wp_unslash( $_POST['wpdevart_resid'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_payment_ajax() before this method is called.
 		}
-		if(isset($_POST['wpdevart_themeid'])) {
-			$themeid = esc_html($_POST['wpdevart_themeid']);
+		if(isset($_POST['wpdevart_themeid'])) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_payment_ajax() before this method is called.
+			$themeid = sanitize_text_field( wp_unslash( $_POST['wpdevart_themeid'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_payment_ajax() before this method is called.
 		}
 		$cal_name = $this->calendar_model->get_calendar_rows($id);
 		$addresses = $this->theme_model->get_payment_info($themeid);
 		$for_trarray = $this->text_for_tr();
 		$reserv = self::wpdevart_payment($id,$type,$addresses,$for_trarray,$resid,$cal_name["title"]);
-		echo $reserv[0];
+		echo $reserv[0]; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- payment form HTML built by wpdevart_payment() and the form_field_*() methods, every dynamic part is escaped there (esc_html/esc_attr).
 	}
 	
 	public function main_quick_update(){
 		global $wpdb;
 		$id = 0;
 		$data = "";
-		if(isset($_POST['wpdevart_data'])) {
-			$data = esc_html($_POST['wpdevart_data']);
+		if(isset($_POST['wpdevart_data'])) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce and capability checked in wpdevart_bc_calendar::wpdevart_quick_update() before this method is called.
+			$data = esc_html( sanitize_text_field( wp_unslash( $_POST['wpdevart_data'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce and capability checked in wpdevart_bc_calendar::wpdevart_quick_update() before this method is called.
 		}
-		if(isset($_POST['wpdevart_id'])) {
-			$id = esc_html($_POST['wpdevart_id']);
+		if(isset($_POST['wpdevart_id'])) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce and capability checked in wpdevart_bc_calendar::wpdevart_quick_update() before this method is called.
+			$id = sanitize_text_field( wp_unslash( $_POST['wpdevart_id'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce and capability checked in wpdevart_bc_calendar::wpdevart_quick_update() before this method is called.
 		}
 		$update_res = $wpdb->update($wpdb->prefix . 'wpdevart_reservations',
 			array('payment_status' => $data,
@@ -592,6 +607,9 @@ class wpdevart_Main {
 		$shipping_form = json_encode($shipping_form);
 		
 		$payment_type = wpdevart_bc_Library::getData($data, 'payment_type_'.$submit, 'text', '');
+		if(!in_array($payment_type, array('pay_in_cash', 'paypal'), true)) {
+			return false;
+		}
 		
 		$save_in_db = $wpdb->update($wpdb->prefix . 'wpdevart_reservations', array(
 		    'address_billing' => $billing_form,         
@@ -617,10 +635,10 @@ class wpdevart_Main {
 				$date_format = "F d, Y";
 			}
 			if($data['check_in']) {
-				$check_in = date($date_format, strtotime($data['check_in']));
-				$check_out = date($date_format, strtotime($data['check_out']));
+				$check_in = esc_html( gmdate($date_format, strtotime($data['check_in'])) );
+				$check_out = esc_html( gmdate($date_format, strtotime($data['check_out'])) );
 			} else {
-				$single_day = date($date_format, strtotime($data['single_day']));
+				$single_day = esc_html( gmdate($date_format, strtotime($data['single_day'])) );
 			}
 			if(isset($single_day)) {
 				$unique_id = $data['calendar_id']."_".$data['single_day'];
@@ -642,48 +660,48 @@ class wpdevart_Main {
 			if(isset($data["sale_percent"]) && !empty($data["sale_percent"])){
 				if($data["sale_type"] == "percent"){
 					$sale_percent = $data["sale_percent"] != "100" ? (($data["total_price"]  * 100) / (100 - $data["sale_percent"])) : $data["price"];
-					$sale_percent_html = (($cur_pos == "before" ? $data["currency"] : '') . $sale_percent . ($cur_pos == "after" ? $data["currency"] : '')) . " - " . $data["sale_percent"] . "% = ";
+					$sale_percent_html = (($cur_pos == "before" ? $data["currency"] : '') . esc_html($sale_percent) . ($cur_pos == "after" ? $data["currency"] : '')) . " - " . esc_html($data["sale_percent"]) . "% = ";
 				} else{
 					$sale_percent = $data["total_price"] + $data["sale_percent"];
-					$sale_percent_html = (($cur_pos == "before" ? $data["currency"] : '') . $sale_percent . ($cur_pos == "after" ? $data["currency"] : '')) . " - " . ($cur_pos == "before" ? $data["currency"] : '') . $data["sale_percent"] . ($cur_pos == "after" ? $data["currency"] : '') . " = ";
+					$sale_percent_html = (($cur_pos == "before" ? $data["currency"] : '') . esc_html($sale_percent) . ($cur_pos == "after" ? $data["currency"] : '')) . " - " . ($cur_pos == "before" ? $data["currency"] : '') . esc_html($data["sale_percent"]) . ($cur_pos == "after" ? $data["currency"] : '') . " = ";
 
 				}
 			}
 			if($hour_html != "") {
-				$date .= "<div>".__("Hour","booking-calendar")." ".$hour_html."</div>";
+				$date .= "<div>".esc_html__("Hour","booking-calendar")." ".esc_html($hour_html)."</div>";
 			}
-			$reserv_info .= self::reservation_item(__('Reservation ID','booking-calendar'),$data["id"]);
-			$reserv_info .= self::reservation_item(__('Reservation date','booking-calendar'),$date);
+			$reserv_info .= self::reservation_item(esc_html__('Reservation ID','booking-calendar'),intval($data["id"]));
+			$reserv_info .= self::reservation_item(esc_html__('Reservation date','booking-calendar'),$date);
 			if($data["count_item"] != "" && $data["count_item"] != 0){
-				$reserv_info .= self::reservation_item(__('Item Count','booking-calendar'),$data["count_item"]);
+				$reserv_info .= self::reservation_item(esc_html__('Item Count','booking-calendar'),esc_html($data["count_item"]));
 			}
-			$reserv_info .= self::reservation_item(__('Price','booking-calendar'),($cur_pos == "before" ? $data["currency"] : '') . $data["price"] . ($cur_pos == "after" ? $data["currency"] : ''));
-			$reserv_info .= self::reservation_item(__('Total','booking-calendar'),$sale_percent_html . (($cur_pos == "before" ? $data["currency"] : '') . $data["total_price"] . ($cur_pos == "after" ? $data["currency"] : '')));
+			$reserv_info .= self::reservation_item(esc_html__('Price','booking-calendar'),($cur_pos == "before" ? $data["currency"] : '') . esc_html($data["price"]) . ($cur_pos == "after" ? $data["currency"] : ''));
+			$reserv_info .= self::reservation_item(esc_html__('Total','booking-calendar'),$sale_percent_html . (($cur_pos == "before" ? $data["currency"] : '') . esc_html($data["total_price"]) . ($cur_pos == "after" ? $data["currency"] : '')));
 			if(count($extras_data)) {
 				foreach($extras_data as $extra_data) {
-					$reserv_info .= self::reservation_item(wpdevart_bc_Library::translated_text($extra_data["group_label"]),"");
+					$reserv_info .= self::reservation_item(esc_html(wpdevart_bc_Library::translated_text($extra_data["group_label"])),"");
 					if($extra_data["price_type"] == "percent") {
-						$extra_value = "<span class='price-percent'>".$extra_data["operation"].$extra_data["price_percent"]."% </span>";
-						$extra_value .= "<span class='price'>".$extra_data["operation"] . ($cur_pos == "before" ? $data['currency'] : '') . (isset($extra_data["price"]) ? $extra_data["price"] : "") . ($cur_pos == "after" ? $data['currency'] : '')."</span></span></span>";
+						$extra_value = "<span class='price-percent'>".esc_html($extra_data["operation"]).esc_html($extra_data["price_percent"])."% </span>";
+						$extra_value .= "<span class='price'>".esc_html($extra_data["operation"]) . ($cur_pos == "before" ? $data['currency'] : '') . (isset($extra_data["price"]) ? esc_html($extra_data["price"]) : "") . ($cur_pos == "after" ? $data['currency'] : '')."</span></span></span>";
 					} else {
-						$extra_value = "<span class='price'>".$extra_data["operation"] .(($cur_pos == "before" ? $data['currency'] : '') . $extra_data["price"] . ($cur_pos == "after" ? $data['currency'] : ''))."</span></span></span>";
+						$extra_value = "<span class='price'>".esc_html($extra_data["operation"]) .(($cur_pos == "before" ? $data['currency'] : '') . esc_html($extra_data["price"]) . ($cur_pos == "after" ? $data['currency'] : ''))."</span></span></span>";
 					}	
-					$reserv_info .= self::reservation_item(wpdevart_bc_Library::translated_text($extra_data["label"]),$extra_value); 
+					$reserv_info .= self::reservation_item(esc_html(wpdevart_bc_Library::translated_text($extra_data["label"])),$extra_value); 
 				}
-				$reserv_info .= self::reservation_item(__("Price change",'booking-calendar'),("<span class='form_info'><span class='form_label'></span><span class='form_value'>".(($data['extras_price']<0)? "" : "+").(($cur_pos == "before" ? $data['currency'] : '') . $data['extras_price'] . ($cur_pos == "after" ? $data['currency'] : ''))."</span>"));
+				$reserv_info .= self::reservation_item(esc_html__("Price change",'booking-calendar'),("<span class='form_info'><span class='form_label'></span><span class='form_value'>".(($data['extras_price']<0)? "" : "+").(($cur_pos == "before" ? $data['currency'] : '') . esc_html($data['extras_price']) . ($cur_pos == "after" ? $data['currency'] : ''))."</span>"));
 			}
 			if(count($form_data)) {
 				foreach($form_data as $form_fild_data) {
 					if($form_fild_data['type'] == 'countries' && trim($form_fild_data['value']) != "") {
-						$reserv_info .= self::reservation_item(wpdevart_bc_Library::translated_text($form_fild_data["label"]),$countries[$form_fild_data["value"]]);					
+						$reserv_info .= self::reservation_item(esc_html(wpdevart_bc_Library::translated_text($form_fild_data["label"])),esc_html(isset($countries[$form_fild_data["value"]]) ? $countries[$form_fild_data["value"]] : ''));					
 					}elseif($form_fild_data['type'] == 'checkbox') {
 						if($form_fild_data['value'] == "on") {
-							$reserv_info .= self::reservation_item(wpdevart_bc_Library::translated_text($form_fild_data["label"]),"<i title='Close' class='fa fa-check'></i>");
+							$reserv_info .= self::reservation_item(esc_html(wpdevart_bc_Library::translated_text($form_fild_data["label"])),"<i title='Close' class='fa fa-check'></i>");
 						} else {
-							$reserv_info .= self::reservation_item(wpdevart_bc_Library::translated_text($form_fild_data["label"]),"");
+							$reserv_info .= self::reservation_item(esc_html(wpdevart_bc_Library::translated_text($form_fild_data["label"])),"");
 						}
 					}else {
-						$reserv_info .= self::reservation_item(wpdevart_bc_Library::translated_text($form_fild_data["label"]),$form_fild_data["value"]);					
+						$reserv_info .= self::reservation_item(esc_html(wpdevart_bc_Library::translated_text($form_fild_data["label"])),esc_html($form_fild_data["value"]));					
 					}
 				}
 			}
@@ -711,7 +729,7 @@ class wpdevart_Main {
 	private static function get_date_data( $unique_id ) {
 		global $wpdb;
 		$date_info = "";
-		$row = $wpdb->get_row($wpdb->prepare('SELECT data FROM ' . $wpdb->prefix . 'wpdevart_dates WHERE unique_id="%s"', $unique_id),ARRAY_A);
+		$row = $wpdb->get_row($wpdb->prepare('SELECT data FROM ' . $wpdb->prefix . 'wpdevart_dates WHERE unique_id=%s', $unique_id),ARRAY_A);
 		if(is_array($row) &&  isset($row["data"]))
 			$date_info = $row["data"];
 		return $date_info;
@@ -724,8 +742,8 @@ class wpdevart_Main {
 		$price = $extras->price;
 		if($extra) {
 			$extras_value = json_decode($extra, true);
-			$extra_id = $wpdb->get_var($wpdb->prepare('SELECT extra_id FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id="%d"', $cal_id));
-			$extra_info = $wpdb->get_var($wpdb->prepare('SELECT data FROM ' . $wpdb->prefix . 'wpdevart_extras WHERE id="%d"', $extra_id));
+			$extra_id = $wpdb->get_var($wpdb->prepare('SELECT extra_id FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id=%d', $cal_id));
+			$extra_info = $wpdb->get_var($wpdb->prepare('SELECT data FROM ' . $wpdb->prefix . 'wpdevart_extras WHERE id=%d', $extra_id));
 			$extra_info = json_decode($extra_info, true);
 			
 			if(isset($extra_info['apply']) || isset($extra_info['save']))	{
@@ -752,16 +770,17 @@ class wpdevart_Main {
 	
 	public static function wpdevart_payment($id,$type,$addresses,$for_trarray,$resid,$cal_name) {
 		
+		$id = esc_attr($id);
 		$payment_form = '<div class="wpdevart_order_content visible"  id="wpdevart_booking_form_'.$id.'">';
-		$payment_form .= '<h4 class="form_title order_title">'.$for_trarray['for_'.$type].'<span class="wpdevart_close_popup"><i class="fa fa-close"></i></span></h4>';
+		$payment_form .= '<h4 class="form_title order_title">'.esc_html($for_trarray['for_'.$type]).'<span class="wpdevart_close_popup"><i class="fa fa-close"></i></span></h4>';
 		$payment_form .= '<div class="wpdevart_order_container wpdevart-booking-form">';
 		if(count($addresses)){
 			foreach($addresses as $key => $form_item) {
 				if($key != 'theme_option'){
 					$payment_form .= "<div class='address_item'>";
-					$payment_form .= "<h4 class='form_title'>".$form_item["title"]."</h4>";
+					$payment_form .= "<h4 class='form_title'>".esc_html($form_item["title"])."</h4>";
 					if($key == "shipping_info") {
-						$payment_form .= '<div class="wpdevart-fild-item-container"><label for="wpdevart_form_field9">'.$for_trarray['for_shipping_info'].'</label><div class="wpdevart-elem-container div-for-clear" id="wpdevart_wrap_form_field_'.$id.'"><input type="checkbox" id="wpdevart_form_field_'.$id.'" name="wpdevart_form_field_'.$id.'" class="wpdevart_shipping"></div></div>';
+						$payment_form .= '<div class="wpdevart-fild-item-container"><label for="wpdevart_form_field9">'.esc_html($for_trarray['for_shipping_info']).'</label><div class="wpdevart-elem-container div-for-clear" id="wpdevart_wrap_form_field_'.$id.'"><input type="checkbox" id="wpdevart_form_field_'.$id.'" name="wpdevart_form_field_'.$id.'" class="wpdevart_shipping"></div></div>';
 					}
 					$form_array = json_decode($form_item["data"],true);
 					foreach($form_array as $key2 => $form_field) {
@@ -776,11 +795,12 @@ class wpdevart_Main {
 				}
 			}
 		}
-		$payment_form .= '<button type="submit" name="payment_submit_'.$id.'" id="payment_submit_'.$id.'" class="wpdevart-submit order-submit">'.$for_trarray['for_submit_button'].'</button>';
+		$payment_form .= '<button type="submit" name="payment_submit_'.$id.'" id="payment_submit_'.$id.'" class="wpdevart-submit order-submit">'.esc_html($for_trarray['for_submit_button']).'</button>';
 		$payment_form .= '</div></div>';
 		return array($payment_form,$resid);
 	}
  	private static function form_field_checkbox($form_field,$type){
+		$form_field = self::esc_field_def( $form_field );
 		$input_class = '';
 		$field_html = '';
 		$field_html .= '<div class="wpdevart-fild-item-container">';
@@ -798,6 +818,7 @@ class wpdevart_Main {
 		return $field_html;
 	}
 	private static function form_field_text($form_field,$type){
+		$form_field = self::esc_field_def( $form_field );
 		$input_class = array();
 		$field_html = '';
 		$readonly = '';
@@ -834,6 +855,7 @@ class wpdevart_Main {
 	}
 	
 	private static function form_field_textarea($form_field,$type){
+		$form_field = self::esc_field_def( $form_field );
 		$input_class = '';
 		$field_html = '';
 		$field_html .= '<div class="wpdevart-fild-item-container">
@@ -850,6 +872,8 @@ class wpdevart_Main {
 	}
 	
 	private static function form_field_select($form_field,$type){
+		$form_field = self::esc_field_def( $form_field );
+		unset( $form_field['onchange'] );
 		$select_options = explode(PHP_EOL, $form_field['options']);
 		$input_class = '';
 		$field_html = '';
@@ -887,6 +911,7 @@ class wpdevart_Main {
 	}
 	
 	private static function form_field_countries($form_field,$type){
+		$form_field = self::esc_field_def( $form_field );
 		$select_options = wpdevart_bc_Library::get_countries();
 		$input_class = '';
 		$field_html = '';
@@ -911,6 +936,7 @@ class wpdevart_Main {
 	}
 	
 	private static function form_field_recapthcha($form_field,$type){
+		$form_field = self::esc_field_def( $form_field );
 		$select_options = wpdevart_bc_Library::get_countries();
 		$input_class = '';
 		$field_html = '';
@@ -934,6 +960,17 @@ class wpdevart_Main {
 		return $field_html;
 	}
 		
+	/* Escapes the admin-defined parts of a form field definition that are printed inside HTML attributes. */
+	private static function esc_field_def( $form_field ) {
+		if ( isset( $form_field['name'] ) ) {
+			$form_field['name'] = esc_attr( $form_field['name'] );
+		}
+		if ( isset( $form_field['class'] ) ) {
+			$form_field['class'] = esc_attr( $form_field['class'] );
+		}
+		return $form_field;
+	}
+
 	private function get_date_diff($date1, $date2) {
 		$start = strtotime($date1);
 		$end = strtotime($date2);
@@ -984,11 +1021,11 @@ class wpdevart_Main {
 		
 		foreach($for_tr as $key => $for) {
 			if(isset($this->theme_option['use_mo']) && $this->theme_option['use_mo'] == "on") {
-				$for_trarray[$key] = __($for,'booking-calendar');
+				$for_trarray[$key] = __($for,'booking-calendar'); // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- front-end texts are translated at runtime; the same literals reach translators through includes/textfortr.php and the plugin's literal __() calls.
 			} elseif(isset($this->theme_option[$key])){
 				$for_trarray[$key] = wpdevart_bc_Library::translated_text($this->theme_option[$key]);
 			} else {
-				$for_trarray[$key] = __($for,'booking-calendar');
+				$for_trarray[$key] = __($for,'booking-calendar'); // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- front-end texts are translated at runtime; the same literals reach translators through includes/textfortr.php and the plugin's literal __() calls.
 			}
 		}
 		

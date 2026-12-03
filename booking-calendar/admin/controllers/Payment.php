@@ -1,85 +1,148 @@
 <?php
+/* phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- queries on this plugin's own custom tables; there is no WordPress API for them. */
 class wpdevart_bc_ControllerPayments {
 	private $model;
-	private $theme_option;
+	private $theme_option = array();
 	private $res_edit;
+
+	/* IPN fields used by the plugin. */
+	private static $ipn_keys = array( 'payment_status', 'txn_id', 'parent_txn_id', 'receiver_email', 'business', 'mc_currency', 'mc_gross', 'tax', 'address_country', 'address_state', 'address_city', 'address_street', 'address_zip', 'address_status', 'address_name', 'payer_status', 'payer_email', 'first_name', 'last_name', 'payment_type' );
 
 	public function __construct() {
 		require_once(WPDEVART_PLUGIN_DIR . "/admin/models/Payment.php");
 		$this->model = new wpdevart_bc_ModelPayments();
-		$theme_id = isset($_GET['theme_id']) ? esc_html(stripslashes($_GET['theme_id'])) : 0;
-		$this->theme_option = $this->model->get_setting_rows($theme_id);
+		/* The settings are loaded from the reservation's calendar in each task, never from the request. */
 		require_once(WPDEVART_PLUGIN_DIR . "/admin/controllers/Reservations.php");
 		$this->res_edit = new wpdevart_bc_ControllerReservations();
 	}
 
 	public function perform() {
-		$task = wpdevart_bc_Library::get_value('task');
-		$id = wpdevart_bc_Library::get_value('id', 0);
-		if (method_exists($this, $task)) {
-			$this->$task();
-		} else {
+		$task = isset($_GET['task']) ? sanitize_key(wp_unslash($_GET['task'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- PayPal IPN/return, see paypal_notify() and paypal_cancel().
+		if ($task === 'paypal_notify') {
 			$this->paypal_notify();
+		} elseif ($task === 'paypal_cancel') {
+			$this->paypal_cancel();
 		}
 	}
 
+	/*
+	 * PayPal IPN. The message is accepted only if it is for this reservation's PayPal account and currency,
+	 * pays at least the reservation total (plus the tax rate sent to PayPal), uses a transaction that does not
+	 * belong to another reservation, and PayPal itself confirms it (VERIFIED).
+	 */
 	private function paypal_notify() {
 		global $wpdb;
-		$sandbox = (isset($this->theme_option["payment_mode"]) && $this->theme_option["payment_mode"] == 'live') ? "live" : "sandbox";
-		$res_id = isset($_GET['res_id']) ? (int)stripslashes($_GET['res_id']) : 0;
-		$cal_id = isset($_GET['cal_id']) ? (int)stripslashes($_GET['cal_id']) : 0;
-
-		$url_paypal = ($sandbox == "sandbox") ? 'https://www.sandbox.paypal.com/webscr?' : 'https://www.paypal.com/cgi-bin/webscr?';
-
-		$ipnData = array();
-		foreach ($_POST as $key => $value) {
-			$ipnData[$key] = $value;
+		$res_id = isset($_GET['res_id']) ? absint($_GET['res_id']) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- PayPal IPN (server-to-server), verified with PayPal below.
+		$reservation = $res_id ? $this->model->get_reservation_row($res_id) : null;
+		if (empty($reservation)) {
+			return;
 		}
-		$requestData = array('cmd' => '_notify-validate') + $ipnData;
-		$request = http_build_query($requestData);
+		$this->theme_option = $this->model->get_calendar_theme_option((int) $reservation['calendar_id']);
+		$ipn = array();
+		foreach (self::$ipn_keys as $key) {
+			if (isset($_POST[$key]) && is_string($_POST[$key])) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- PayPal IPN (server-to-server), verified with PayPal below.
+				$ipn[$key] = sanitize_text_field(wp_unslash($_POST[$key])); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- PayPal IPN (server-to-server), verified with PayPal below.
+			}
+		}
 
-		$curl = curl_init();
-		curl_setopt_array($curl, array(
-			CURLOPT_URL => $url_paypal,
-			CURLOPT_HEADER => 0,
-			CURLOPT_POST => 1,
-			CURLOPT_POSTFIELDS => $request,
-			CURLOPT_SSL_VERIFYPEER => true,
-			CURLOPT_SSLVERSION => 1,
-			CURLOPT_RETURNTRANSFER => 1
+		$payment_status = isset($ipn['payment_status']) ? $ipn['payment_status'] : '';
+		$txn_id = isset($ipn['txn_id']) ? $ipn['txn_id'] : '';
+		$parent_txn = isset($ipn['parent_txn_id']) ? $ipn['parent_txn_id'] : '';
+		if ($payment_status === '' || $txn_id === '') {
+			return;
+		}
+		$is_success = in_array($payment_status, array('Completed', 'Pending'), true);
+
+		/* The money must go to this calendar's PayPal account, in this calendar's currency. */
+		$merchant = isset($this->theme_option['paypal_email']) ? strtolower(trim($this->theme_option['paypal_email'])) : '';
+		$receivers = array();
+		foreach (array('receiver_email', 'business') as $key) {
+			if (isset($ipn[$key])) {
+				$receivers[] = strtolower(trim($ipn[$key]));
+			}
+		}
+		if ($merchant === '' || !in_array($merchant, $receivers, true)) {
+			return;
+		}
+		$currency = (isset($this->theme_option['currency']) && $this->theme_option['currency'] != '') ? strtoupper(trim($this->theme_option['currency'])) : 'USD';
+		if (!isset($ipn['mc_currency']) || strtoupper(trim($ipn['mc_currency'])) !== $currency) {
+			return;
+		}
+		if ($is_success) {
+			/* Amount: reservation total (full precision) plus the tax rate the plugin sends to PayPal (tax_rate_1). */
+			$total = round((float) $wpdb->get_var($wpdb->prepare('SELECT CAST(total_price AS DECIMAL(20,6)) FROM ' . $wpdb->prefix . 'wpdevart_reservations WHERE id = %d', $res_id)), 2);
+			$tax_rate = isset($this->theme_option['tax']) ? (float) $this->theme_option['tax'] : 0;
+			$expected = $total + round($total * $tax_rate / 100, 2);
+			$paid = (isset($ipn['mc_gross']) && is_numeric($ipn['mc_gross'])) ? (float) $ipn['mc_gross'] : 0;
+			$tolerance = in_array($currency, array('HUF', 'JPY', 'TWD'), true) ? 1 : 0.01;
+			if ($total <= 0 || ($paid + $tolerance) < $expected) {
+				return;
+			}
+		}
+		if (!$this->ipn_transaction_allowed($res_id, $txn_id, $parent_txn, $payment_status, $is_success)) {
+			return;
+		}
+
+		/* Ask PayPal to confirm the message (raw body, as received). */
+		$sandbox = !(isset($this->theme_option["payment_mode"]) && $this->theme_option["payment_mode"] == 'live');
+		$verify_url = $sandbox ? 'https://ipnpb.sandbox.paypal.com/cgi-bin/webscr' : 'https://ipnpb.paypal.com/cgi-bin/webscr';
+		$raw_body = file_get_contents('php://input');
+		if (!is_string($raw_body) || $raw_body === '') {
+			return;
+		}
+		$verify = wp_remote_post($verify_url, array(
+			'timeout'     => 30,
+			'httpversion' => '1.1',
+			'headers'     => array('Connection' => 'close', 'Content-Type' => 'application/x-www-form-urlencoded'),
+			'body'        => 'cmd=_notify-validate&' . $raw_body,
 		));
-		$response = curl_exec($curl);
-		if (!$response) {
-			$response = "";
+		if (is_wp_error($verify) || (int) wp_remote_retrieve_response_code($verify) !== 200) {
+			wp_die('', '', array('response' => 503)); /* PayPal retries later */
 		}
-		curl_close($curl);
-		$date = self::get_now();
-		$ip = $_SERVER['REMOTE_ADDR'];
-		$total = isset($_POST['mc_gross']) ? esc_attr($_POST['mc_gross']) : "";
-		$tax_value = isset($_POST['tax']) ? esc_attr($_POST['tax']) : "";
-		$payment_status = isset($_POST['payment_status']) ? esc_html($_POST['payment_status']) : "";
+		$response = trim(wp_remote_retrieve_body($verify));
+		if ($response !== 'VERIFIED') {
+			return;
+		}
 
-		$payment_address = isset($_POST['address_country']) ? "Country: " . esc_attr($_POST['address_country']) . "<br>" : "";
-		$payment_address .= isset($_POST['address_state']) ? "State: " . esc_attr($_POST['address_state']) . "<br>" : '';
-		$payment_address .= isset($_POST['address_city']) ? "City: " . esc_attr($_POST['address_city']) . "<br>" : '';
-		$payment_address .= isset($_POST['address_street']) ? "Street: " . esc_attr($_POST['address_street']) . "<br>" : '';
-		$payment_address .= isset($_POST['address_zip']) ? "Zip Code: " . esc_attr($_POST['address_zip']) . "<br>" : '';
-		$payment_address .= isset($_POST['address_status']) ? "Address Status: " . esc_attr($_POST['address_status']) . "<br>" : '';
-		$payment_address .= isset($_POST['address_name']) ? "Name: " . esc_attr($_POST['address_name']) . "<br>" : '';
+		/* One IPN at a time: the transaction checks are repeated under the lock, then the payment is written. */
+		$lock = 'wpdevart_ipn_' . $wpdb->prefix;
+		if (!$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 20)', $lock))) {
+			wp_die('', '', array('response' => 503)); /* PayPal retries later */
+		}
+		if (!$this->ipn_transaction_allowed($res_id, $txn_id, $parent_txn, $payment_status, $is_success)) {
+			$wpdb->query($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
+			return;
+		}
+
+		$date = self::get_now();
+		$ip = isset($_SERVER['REMOTE_ADDR']) ? substr(sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'])), 0, 32) : '';
+		$total = isset($ipn['mc_gross']) ? esc_attr($ipn['mc_gross']) : "";
+		$tax_value = isset($ipn['tax']) ? esc_attr($ipn['tax']) : "";
+
+		$payment_address = isset($ipn['address_country']) ? "Country: " . esc_attr($ipn['address_country']) . "<br>" : "";
+		$payment_address .= isset($ipn['address_state']) ? "State: " . esc_attr($ipn['address_state']) . "<br>" : '';
+		$payment_address .= isset($ipn['address_city']) ? "City: " . esc_attr($ipn['address_city']) . "<br>" : '';
+		$payment_address .= isset($ipn['address_street']) ? "Street: " . esc_attr($ipn['address_street']) . "<br>" : '';
+		$payment_address .= isset($ipn['address_zip']) ? "Zip Code: " . esc_attr($ipn['address_zip']) . "<br>" : '';
+		$payment_address .= isset($ipn['address_status']) ? "Address Status: " . esc_attr($ipn['address_status']) . "<br>" : '';
+		$payment_address .= isset($ipn['address_name']) ? "Name: " . esc_attr($ipn['address_name']) . "<br>" : '';
+		$payment_address = function_exists('mb_substr') ? mb_substr($payment_address, 0, 350) : substr($payment_address, 0, 350); /* column size */
 		$paypal_info = "";
-		$paypal_info .= isset($_POST['payer_status']) ? "Payer Status - " . esc_attr($_POST['payer_status']) . "<br>" : '';
-		$paypal_info .= isset($_POST['payer_email']) ? "Payer Email - " . esc_attr($_POST['payer_email']) . "<br>" : '';
-		$paypal_info .= isset($_POST['first_name']) ? "Payer Name - " . esc_attr($_POST['first_name']) : '';
-		$paypal_info .= isset($_POST['last_name']) ? " " . esc_attr($_POST['last_name']) . "<br>" : '';
-		$paypal_info .= isset($_POST['txn_id']) ? "Transaction - " . esc_attr($_POST['txn_id']) . "<br>" : '';
-		$paypal_info .= isset($_POST['payment_type']) ? "Payment Type - " . esc_attr($_POST['payment_type']) . "<br>" : '';
-		$id = $wpdb->get_var($wpdb->prepare('SELECT pay_id FROM ' . $wpdb->prefix . 'wpdevart_payments WHERE res_id="%d"', $res_id));
+		$paypal_info .= isset($ipn['payer_status']) ? "Payer Status - " . esc_attr($ipn['payer_status']) . "<br>" : '';
+		$paypal_info .= isset($ipn['payer_email']) ? "Payer Email - " . esc_attr($ipn['payer_email']) . "<br>" : '';
+		$paypal_info .= isset($ipn['first_name']) ? "Payer Name - " . esc_attr($ipn['first_name']) : '';
+		$paypal_info .= isset($ipn['last_name']) ? " " . esc_attr($ipn['last_name']) . "<br>" : '';
+		$paypal_info .= "Transaction - " . esc_attr($txn_id) . "<br>";
+		/* keep the original transaction recorded, so it can not be used again after a refund */
+		$paypal_info .= ($parent_txn !== '') ? "Parent Transaction - " . esc_attr($parent_txn) . "<br>" : '';
+		$paypal_info .= isset($ipn['payment_type']) ? "Payment Type - " . esc_attr($ipn['payment_type']) . "<br>" : '';
+		$id = $wpdb->get_var($wpdb->prepare('SELECT pay_id FROM ' . $wpdb->prefix . 'wpdevart_payments WHERE res_id=%d', $res_id));
 
 		if (!is_null($id) && $id) {
 			$save_db = $wpdb->update($wpdb->prefix . 'wpdevart_payments', array(
 				'payment_price' => $total,
 				'tax' => $tax_value,
-				'pay_status' => $payment_status,
+				'pay_status' => esc_html($payment_status),
 				'ip' => $ip,
 				'ipn' => $response,
 				'payment_address' => $payment_address,
@@ -91,7 +154,7 @@ class wpdevart_bc_ControllerPayments {
 				'res_id' => $res_id,
 				'payment_price' => $total,
 				'tax' => $tax_value,
-				'pay_status' => $payment_status,
+				'pay_status' => esc_html($payment_status),
 				'ip' => $ip,
 				'ipn' => $response,
 				'payment_address' => $payment_address,
@@ -109,19 +172,20 @@ class wpdevart_bc_ControllerPayments {
 				'%s'
 			));
 		}
+		$approved = false;
+		if ($save_db && $is_success && isset($this->theme_option['enable_psuccess_approval']) && $this->theme_option['enable_psuccess_approval'] == "on") {
+			/* approve (and reduce the availability) only once, and only a reservation that is still pending */
+			$approved = (bool) $wpdb->query($wpdb->prepare('UPDATE ' . $wpdb->prefix . "wpdevart_reservations SET status = 'approved' WHERE id = %d AND status = 'pending'", $res_id));
+			if ($approved) {
+				$this->res_edit->change_date_avail_count($res_id, true);
+			}
+		}
+		$wpdb->query($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
 
 		if ($save_db) {
-			if ($payment_status == "Completed" || $payment_status == 'Pending') {
+			if ($is_success) {
 				$this->send_mail($res_id, 'payment',  "completed");
-				if (isset($this->theme_option['enable_psuccess_approval']) && $this->theme_option['enable_psuccess_approval'] == "on") {
-					$change_status = $wpdb->update(
-						$wpdb->prefix . 'wpdevart_reservations',
-						array('status' => "approved"),
-						array('id' => $res_id),
-						array('%s'),
-						array('%d')
-					);
-					$this->res_edit->change_date_avail_count($res_id, true);
+				if ($approved) {
 					$this->send_mail($res_id, 'reservation', "approved");
 				}
 			} else if ($payment_status == 'Failed' || $payment_status == 'Denied' || $payment_status == 'Expired' || $payment_status == 'Voided' || $payment_status == 'Refunded' || $payment_status == 'Processed') {
@@ -129,16 +193,58 @@ class wpdevart_bc_ControllerPayments {
 			}
 		}
 	}
+
+	/*
+	 * Transaction rules of an IPN: a payment transaction pays one reservation once (a pending payment may later
+	 * become completed); refunds, reversals, failures... are accepted only for a transaction already recorded
+	 * for this reservation.
+	 */
+	private function ipn_transaction_allowed($res_id, $txn_id, $parent_txn, $payment_status, $is_success) {
+		global $wpdb;
+		$txn_like = function ($txn) use ($wpdb) {
+			return '%' . $wpdb->esc_like('Transaction - ' . esc_attr($txn) . '<br>') . '%';
+		};
+		$last = $wpdb->get_row($wpdb->prepare('SELECT pay_status, payment_info FROM ' . $wpdb->prefix . 'wpdevart_payments WHERE res_id = %d ORDER BY pay_id DESC LIMIT 1', $res_id), ARRAY_A);
+		if ($is_success) {
+			$known_here = is_array($last) && strpos((string) $last['payment_info'], 'Transaction - ' . esc_attr($txn_id) . '<br>') !== false;
+			if ($known_here) {
+				return ($last['pay_status'] === 'Pending' && $payment_status === 'Completed');
+			}
+			$used = $wpdb->get_var($wpdb->prepare('SELECT pay_id FROM ' . $wpdb->prefix . 'wpdevart_payments WHERE payment_info LIKE %s LIMIT 1', $txn_like($txn_id)));
+			return !$used;
+		}
+		$known = $wpdb->get_var($wpdb->prepare('SELECT pay_id FROM ' . $wpdb->prefix . 'wpdevart_payments WHERE res_id = %d AND (payment_info LIKE %s OR payment_info LIKE %s) LIMIT 1', $res_id, $txn_like($txn_id), $txn_like($parent_txn !== '' ? $parent_txn : $txn_id)));
+		if (!$known) {
+			return false;
+		}
+		return !(is_array($last) && $last['pay_status'] === $payment_status);
+	}
+
+	/* Return from PayPal after a cancelled payment. The link is signed (see WpdevartPayments::cancel_token()). */
 	private function paypal_cancel() {
 		global $wpdb;
-		$res_id = isset($_GET['res_id']) ? (int)stripslashes($_GET['res_id']) : 0;
-		$save_db = $wpdb->insert($wpdb->prefix . 'wpdevart_payments', array(
-			'res_id' => $res_id,
-			'pay_status' => "cancelled"
-		), array(
-			'%d',
-			'%s'
-		));
+		$res_id = isset($_GET['res_id']) ? absint($_GET['res_id']) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- PayPal return link, verified by the HMAC signature below.
+		$sig = isset($_GET['wpdevart_sig']) ? sanitize_text_field(wp_unslash($_GET['wpdevart_sig'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- PayPal return link, verified by the HMAC signature below.
+		if ($res_id && $sig !== '' && hash_equals(WpdevartPayments::cancel_token($res_id), $sig)) {
+			$existing = $wpdb->get_var($wpdb->prepare('SELECT pay_status FROM ' . $wpdb->prefix . 'wpdevart_payments WHERE res_id = %d ORDER BY pay_id DESC LIMIT 1', $res_id));
+			if ($existing === null) {
+				$wpdb->insert($wpdb->prefix . 'wpdevart_payments', array(
+					'res_id' => $res_id,
+					'payment_price' => 0,
+					'tax' => 0,
+					'pay_status' => "cancelled",
+					'ip' => '',
+					'ipn' => '',
+					'payment_address' => '',
+					'payment_info' => '',
+					'modified_date' => self::get_now()
+				), array('%d', '%f', '%f', '%s', '%s', '%s', '%s', '%s', '%s'));
+			} elseif (!in_array($existing, array('Completed', 'Pending'), true)) {
+				$wpdb->update($wpdb->prefix . 'wpdevart_payments', array('pay_status' => "cancelled"), array('res_id' => $res_id), array('%s'), array('%d'));
+			}
+		}
+		wp_safe_redirect(home_url('/'));
+		exit;
 	}
 
 	private function send_mail($res_id, $from, $type) {
@@ -147,7 +253,7 @@ class wpdevart_bc_ControllerPayments {
 		return $lib->send_mail($data, $from, $this->theme_option, $type);
 	}
 	private static function get_now() {
-		$now = date('Y-m-d H:i:s');
+		$now = gmdate('Y-m-d H:i:s');
 		$tz_string     = get_option('timezone_string');
 		if ($tz_string) {
 			try {

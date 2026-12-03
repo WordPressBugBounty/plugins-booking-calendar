@@ -1,4 +1,5 @@
 <?php
+/* phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- queries on this plugin's own custom tables; there is no WordPress API for them. */
 class wpdevart_bc_ModelForms {
   private $user_id = 1;
   private $user_role = "";
@@ -32,25 +33,28 @@ class wpdevart_bc_ModelForms {
   public function get_forms_rows() {
     global $wpdb;
 
-    $limit = (isset($_POST['wpdevart_page']) && $_POST['wpdevart_page']) ? (((int) $_POST['wpdevart_page'] - 1) * 20) : 0;
-    $order_by = ((isset($_POST['order_by']) && $_POST['order_by'] != "") ? sanitize_sql_orderby($_POST['order_by']) :  'id');
-    $order = ((isset($_POST['asc_desc']) && $_POST['asc_desc'] == 'asc') ? 'asc' : 'desc');
+    $limit = (isset($_POST['wpdevart_page']) && (int) $_POST['wpdevart_page']) ? (((int) $_POST['wpdevart_page'] - 1) * 20) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- read-only paging of the admin list (page restricted by capability); no state change.
+    $order_by = ((isset($_POST['order_by']) && $_POST['order_by'] != "") ? sanitize_key(wp_unslash($_POST['order_by'])) :  'id'); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- read-only sorting of the admin list; no state change.
+    if (!in_array($order_by, array('id', 'title', 'data', 'user_id'), true)) {
+      $order_by = 'id';
+    }
+    $order = ((isset($_POST['asc_desc']) && $_POST['asc_desc'] == 'asc') ? 'asc' : 'desc'); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- read-only sorting of the admin list; no state change.
     $order_by = ' ORDER BY `' . $order_by . '` ' . $order;
-    if (isset($_POST['search_value']) && (sanitize_text_field($_POST['search_value']) != '')) {
-      $like = '%' . $wpdb->esc_like($_POST['search_value']) . '%';
+    if (isset($_POST['search_value']) && (sanitize_text_field(wp_unslash($_POST['search_value'])) != '')) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- read-only search of the admin list; no state change.
+      $like = '%' . $wpdb->esc_like(sanitize_text_field(wp_unslash($_POST['search_value']))) . '%'; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- read-only search of the admin list; no state change.
       if ($this->no_access) {
-        $query = $wpdb->prepare('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_forms WHERE title LIKE %s AND user_id="%d" ' . $order_by . ' LIMIT ' . $limit . ',20', $like, $this->user_id);
+        $query = $wpdb->prepare('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_forms WHERE title LIKE %s AND user_id=%d ' . $order_by . ' LIMIT %d,20', $like, $this->user_id, $limit); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $order_by is a whitelisted column name plus asc/desc.
       } else {
-        $query = $wpdb->prepare('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_forms WHERE title LIKE %s ' . $order_by . ' LIMIT ' . $limit . ',20', $like);
+        $query = $wpdb->prepare('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_forms WHERE title LIKE %s ' . $order_by . ' LIMIT %d,20', $like, $limit); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $order_by is a whitelisted column name plus asc/desc.
       }
     } else {
       if ($this->no_access) {
-        $query = $wpdb->prepare("SELECT * FROM " . $wpdb->prefix . "wpdevart_forms WHERE user_id='%d' " . $order_by . " LIMIT " . $limit . ",20", $this->user_id);
+        $query = $wpdb->prepare("SELECT * FROM " . $wpdb->prefix . "wpdevart_forms WHERE user_id=%d " . $order_by . " LIMIT %d,20", $this->user_id, $limit); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $order_by is a whitelisted column name plus asc/desc.
       } else {
-        $query = "SELECT * FROM " . $wpdb->prefix . "wpdevart_forms  " . $order_by . " LIMIT " . $limit . ",20";
+        $query = $wpdb->prepare("SELECT * FROM " . $wpdb->prefix . "wpdevart_forms  " . $order_by . " LIMIT %d,20", $limit); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $order_by is a whitelisted column name plus asc/desc.
       }
     }
-    $rows = $wpdb->get_results($query);
+    $rows = $wpdb->get_results($query); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $query is built above with $wpdb->prepare(); its only non-placeholder part is the whitelisted ORDER BY.
 
     return $rows;
   }
@@ -58,9 +62,9 @@ class wpdevart_bc_ModelForms {
   public function get_form_rows($id) {
     global $wpdb;
     if ($this->no_access) {
-      $row = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_forms WHERE id="%d" AND user_id="%d"', $id, $this->user_id));
+      $row = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_forms WHERE id=%d AND user_id=%d', $id, $this->user_id));
     } else {
-      $row = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_forms WHERE id="%d"', $id));
+      $row = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_forms WHERE id=%d', $id));
     }
 
     return $row;
@@ -70,24 +74,24 @@ class wpdevart_bc_ModelForms {
 
   public function items_nav() {
     global $wpdb;
-    if (isset($_POST['search_value']) && (sanitize_text_field($_POST['search_value']) != '')) {
-      $like = '%' . $wpdb->esc_like($_POST['search_value']) . '%';
+    if (isset($_POST['search_value']) && (sanitize_text_field(wp_unslash($_POST['search_value'])) != '')) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- read-only search of the admin list; no state change.
+      $like = '%' . $wpdb->esc_like(sanitize_text_field(wp_unslash($_POST['search_value']))) . '%'; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- read-only search of the admin list; no state change.
       if ($this->no_access) {
-        $total = $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . $wpdb->prefix . 'wpdevart_forms WHERE title LIKE %s AND user_id="%d"', $like, $this->user_id));
+        $total = $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . $wpdb->prefix . 'wpdevart_forms WHERE title LIKE %s AND user_id=%d', $like, $this->user_id));
       } else {
         $total = $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . $wpdb->prefix . 'wpdevart_forms WHERE title LIKE %s', $like));
       }
     } else {
       if ($this->no_access) {
-        $total = $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM " . $wpdb->prefix . "wpdevart_forms WHERE user_id='%d'", $this->user_id));
+        $total = $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM " . $wpdb->prefix . "wpdevart_forms WHERE user_id=%d", $this->user_id));
       } else {
         $total = $wpdb->get_var("SELECT COUNT(*) FROM " . $wpdb->prefix . "wpdevart_forms ");
       }
     }
 
     $items_nav['total'] = $total;
-    if (isset($_POST['wpdevart_page']) && $_POST['wpdevart_page']) {
-      $limit = ((int)$_POST['wpdevart_page'] - 1) * 20;
+    if (isset($_POST['wpdevart_page']) && (int) $_POST['wpdevart_page']) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- read-only paging of the admin list; no state change.
+      $limit = ((int)$_POST['wpdevart_page'] - 1) * 20; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- read-only paging of the admin list; no state change.
     } else {
       $limit = 0;
     }

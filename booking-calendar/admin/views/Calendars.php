@@ -15,17 +15,17 @@ class wpdevart_bc_ViewCalendars {
 		$current_user_info = $current_user_info->roles; 
 		$role = isset($current_user_info[0]) ? $current_user_info[0] : "";
 		$items_nav = $this->model_obj->items_nav();
-		$asc_desc = ((isset($_POST['asc_desc']) && $_POST['asc_desc'] == 'asc') ? 'asc' : 'desc');
-		$res_order_by = (isset($_POST['order_by']) ? sanitize_sql_orderby($_POST['order_by']) :  'id');
+		$asc_desc = ((isset($_POST['asc_desc']) && $_POST['asc_desc'] == 'asc') ? 'asc' : 'desc'); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- display-only sort direction of the capability-restricted Calendars admin list; only compared with the literal 'asc', nothing is saved or changed.
+		$res_order_by = (isset($_POST['order_by']) ? sanitize_sql_orderby(wp_unslash($_POST['order_by'])) :  'id'); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- display-only sort column of the capability-restricted Calendars admin list (the list query whitelists it in the model); nothing is saved or changed.
 		$res_order_class = 'sorted ' . $asc_desc; ?>
 		<div id="wpdevart_calendars_container" class="wpdevart-list-container">
 			<div id="action-buttons" class="div-for-clear">
 				<div class="div-for-clear">
 					<span class="admin_logo"></span>
-					<h1><?php _e('Calendars','booking-calendar'); ?></h1>
+					<h1><?php esc_html_e('Calendars','booking-calendar'); ?></h1>
 				</div>
-				<a href="" onclick="wpdevart_set_value('task','add'); wpdevart_form_submit(event, 'calendars_form')" class="action-link"><?php _e('Add Calendar','booking-calendar'); ?></a>
-				<a href="" onclick="wpdevart_set_value('task','delete_selected'); wpdevart_form_submit(event, 'calendars_form')" class="action-link delete-link"><?php _e('Delete','booking-calendar'); ?></a>
+				<a href="" onclick="wpdevart_set_value('task','add'); wpdevart_form_submit(event, 'calendars_form')" class="action-link"><?php esc_html_e('Add Calendar','booking-calendar'); ?></a>
+				<a href="" onclick="wpdevart_set_value('task','delete_selected'); wpdevart_form_submit(event, 'calendars_form')" class="action-link delete-link"><?php esc_html_e('Delete','booking-calendar'); ?></a>
 			</div>	
 			<form action="admin.php?page=wpdevart-calendars" method="post" id="calendars_form">
 			<?php wpdevart_bc_Library::items_nav($items_nav['limit'],$items_nav['total'],'calendars_form'); ?>
@@ -33,14 +33,14 @@ class wpdevart_bc_ViewCalendars {
 					<tr>
 						<thead>
 							<th class="check-column"><input type="checkbox" name="check_all" onclick="check_all_checkboxes(this,'check_for_action');"></th>
-							<th class="small-column"><?php _e('ID','booking-calendar'); ?></th>
-							<th><?php _e('Title','booking-calendar'); ?></th>
-							<th><?php _e('Shortcode','booking-calendar'); ?></th>
+							<th class="small-column"><?php esc_html_e('ID','booking-calendar'); ?></th>
+							<th><?php esc_html_e('Title','booking-calendar'); ?></th>
+							<th><?php esc_html_e('Shortcode','booking-calendar'); ?></th>
 							<?php if($role == "administrator"){ ?>
-								<th><?php _e('User','booking-calendar'); ?></th>
+								<th><?php esc_html_e('User','booking-calendar'); ?></th>
 							<?php } ?>	
-							<th class="action-column"><?php _e('Edit','booking-calendar'); ?></th>
-							<th class="action-column"><?php _e('Delete','booking-calendar'); ?></th>
+							<th class="action-column"><?php esc_html_e('Edit','booking-calendar'); ?></th>
+							<th class="action-column"><?php esc_html_e('Delete','booking-calendar'); ?></th>
 						</thead>
 					<tr>
 					<?php
@@ -54,10 +54,10 @@ class wpdevart_bc_ViewCalendars {
 								<td><input type="text" value="[wpdevart_booking_calendar id=&quot;<?php echo esc_attr($row->id); ?>&quot;]" onclick="this.focus();this.select();" readonly="readonly" size="32"></td>
 								<?php if($role == "administrator"){
                                       ?>
-									<td><a href="<?php echo get_edit_user_link( $user ) ?>"><?php echo ($user_info)? esc_html($user_info->user_login) : ""; ?></a></td>
+									<td><a href="<?php echo esc_url(get_edit_user_link( $user )) ?>"><?php echo ($user_info)? esc_html($user_info->user_login) : ""; ?></a></td>
 								<?php } ?>	
-								<td><a href="<?php echo esc_url(add_query_arg(array( 'page' => 'wpdevart-calendars', 'task' => 'edit', 'id' => esc_attr($row->id) ), admin_url('admin.php'))); ?>"><?php _e('Edit','booking-calendar'); ?></a></td>
-								<td><a href="" onclick="wpdevart_set_value('task','delete'); wpdevart_set_value('cur_id','<?php echo esc_attr($row->id); ?>'); wpdevart_form_submit(event, 'calendars_form')" ><?php _e('Delete','booking-calendar'); ?></a></td>
+								<td><a href="<?php echo esc_url(add_query_arg(array( 'page' => 'wpdevart-calendars', 'task' => 'edit', 'id' => esc_attr($row->id) ), admin_url('admin.php'))); ?>"><?php esc_html_e('Edit','booking-calendar'); ?></a></td>
+								<td><a href="" onclick="wpdevart_set_value('task','delete'); wpdevart_set_value('cur_id','<?php echo esc_attr($row->id); ?>'); wpdevart_form_submit(event, 'calendars_form')" ><?php esc_html_e('Delete','booking-calendar'); ?></a></td>
 							<tr>
 					<?php	}
 					?>
@@ -1034,15 +1034,15 @@ class wpdevart_bc_ViewCalendars {
 				<span class="admin_logo"></span>
 				<h1>
 			        <?php if($id != 0){
-						_e('Edit Calendar','booking-calendar');
+						esc_html_e('Edit Calendar','booking-calendar');
 					} else {
-						_e('Add Calendar','booking-calendar');
+						esc_html_e('Add Calendar','booking-calendar');
 				    }  ?>
 				</h1>
 			</div>
 			<form action="?page=wpdevart-calendars" method="post" id="add_edit_form">
-				<input type="submit" value="<?php _e('Save','booking-calendar'); ?>" class="action-link wpda-input" name="save" onclick="if(!jQuery('#theme_id option').length){alert('Add Theme'); return false;}">
-				<input type="submit" value="<?php _e('Apply','booking-calendar'); ?>" class="action-link wpda-input" name="apply" id="apply"  onclick="if(!jQuery('#theme_id option').length){alert('Add Theme'); return false;}">
+				<input type="submit" value="<?php esc_attr_e('Save','booking-calendar'); ?>" class="action-link wpda-input" name="save" onclick="if(!jQuery('#theme_id option').length){alert('Add Theme'); return false;}">
+				<input type="submit" value="<?php esc_attr_e('Apply','booking-calendar'); ?>" class="action-link wpda-input" name="apply" id="apply"  onclick="if(!jQuery('#theme_id option').length){alert('Add Theme'); return false;}">
 				<input type="hidden" name="task" value="save">
 				<input type="hidden" name="id" value="<?php echo esc_attr($id); ?>">
 				<input type="hidden" name="current_date" value="<?php echo esc_attr($current_date); ?>">
@@ -1070,7 +1070,7 @@ class wpdevart_bc_ViewCalendars {
 				$booking_obg = new wpdevart_bc_calendar();
 				$result = $booking_obg->wpdevart_booking_calendar($id, 0, $current_date); ?>
 				<div class="admin-calendar div-for-clear">
-					<?php echo $result;
+					<?php echo $result; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- calendar/booking-form HTML from wpdevart_Main (includes/main_class.php, includes/booking_class.php), which escape every dynamic value where the markup is built; it holds <form>, <input>, <script> and data-* markup that wp_kses would strip.
 					  foreach( $wpdevart_calendar_form as $form_item ) {
 						$sett_value_cal = 0;			?>
 						<div class="wpdevart-item-section form-section"> 
@@ -1085,8 +1085,8 @@ class wpdevart_bc_ViewCalendars {
 						</div>	
 					<?php  } ?>
 				</div>	
-				<input type="submit" value="<?php _e('Save','booking-calendar'); ?>" class="action-link wpda-input" name="save" onclick="if(!jQuery('#theme_id option').length){alert('Add Theme'); return false;}">
-				<input type="submit" value="<?php _e('Apply','booking-calendar'); ?>" class="action-link wpda-input" name="apply" id="apply"  onclick="if(!jQuery('#theme_id option').length){alert('Add Theme'); return false;}">
+				<input type="submit" value="<?php esc_attr_e('Save','booking-calendar'); ?>" class="action-link wpda-input" name="save" onclick="if(!jQuery('#theme_id option').length){alert('Add Theme'); return false;}">
+				<input type="submit" value="<?php esc_attr_e('Apply','booking-calendar'); ?>" class="action-link wpda-input" name="apply" id="apply"  onclick="if(!jQuery('#theme_id option').length){alert('Add Theme'); return false;}">
 				<input type="submit" value="Delete day data" class="action-link button wpda-input" name="dalete_data" id="dalete_data">
 			</form>
 		</div>

@@ -2,6 +2,7 @@
 /*
 *	Class for payments
 */
+defined('ABSPATH') || die('Access Denied');
 
 class WpdevartPayments{
 	
@@ -19,12 +20,17 @@ class WpdevartPayments{
 		$this->bookingId = $bookingId;
 		$this->calendarId = $calendarId;
 		$this->name = ($name == "") ? "Booking" : $name;
-		$payment_method = (isset($_POST["payment_type_".$this->bookingId])) ? $_POST["payment_type_".$this->bookingId] : 'paypal';
+		$payment_method = (isset($_POST["payment_type_".$this->bookingId])) ? sanitize_text_field(wp_unslash($_POST["payment_type_".$this->bookingId])) : 'paypal'; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- public booking/payment form without a nonce: wpdevart_Main::main_booking_calendar() creates this class only for the reservation saved in the same request or one authorised by its HMAC token (res_token_N); the value is only compared with 'paypal'.
 		
 		if ($payment_method == 'paypal'){
 			$this->expresspaypal();
 		}
 		
+	}
+
+	/* Signature of the PayPal cancel link of a reservation. */
+	public static function cancel_token($res_id) {
+		return hash_hmac('sha256', 'wpdevart_paypal_cancel_' . intval($res_id), wp_salt('auth'));
 	}
 
     /*############  Expresspaypal function ################*/	
@@ -57,9 +63,10 @@ class WpdevartPayments{
 		$params["amount_1"] = $total_price;
 		$params["tax_rate_1"] = $tax;
 		$params["quantity_1"] = 1;
-        $params["notify_url"] = add_query_arg(array("action" => "wpdevart_payment", "task" => "paypal_notify","cal_id"=>$this->calendarId,"res_id"=>$this->resId,"theme_id"=>$this->options["id"], "user_id"=> $user , "payment_method" => "paypal_standart"), admin_url('admin-ajax.php'));
+        $theme_id = isset($this->options["id"]) ? intval($this->options["id"]) : 0;
+        $params["notify_url"] = add_query_arg(array("action" => "wpdevart_payment", "task" => "paypal_notify","cal_id"=>intval($this->calendarId),"res_id"=>intval($this->resId),"theme_id"=>$theme_id, "user_id"=> $user , "payment_method" => "paypal_standart"), admin_url('admin-ajax.php'));
         $params["return"] = ($url_return != "" ? $url_return : site_url());
-        $params["cancel_url"] = add_query_arg(array("action" => "wpdevart_payment", "task" => "paypal_cancel", 'cal_id'=>$this->calendarId, 'res_id'=>$this->resId, "theme_id"=>$this->options["id"]), admin_url('admin-ajax.php'));
+        $params["cancel_url"] = add_query_arg(array("action" => "wpdevart_payment", "task" => "paypal_cancel", 'cal_id'=>intval($this->calendarId), 'res_id'=>intval($this->resId), "theme_id"=>$theme_id, "wpdevart_sig" => self::cancel_token($this->resId)), admin_url('admin-ajax.php'));
         $str_request = http_build_query($params);
 		
         wpdevart_bc_Library::wpdevart_redirect( $url_paypal . $str_request );	

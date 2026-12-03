@@ -1,4 +1,5 @@
 <?php
+/* phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- queries on this plugin's own custom tables; there is no WordPress API for them. */
 class wpdevart_bc_ControllerCalendars {
 	private $model;
 	private $view;
@@ -36,7 +37,7 @@ class wpdevart_bc_ControllerCalendars {
 	}
 
 	private function save($id) {
-		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce($_POST['_wpdevart_bc_nonce'], 'save_item')) {
+		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['_wpdevart_bc_nonce'])), 'save_item')) {
 			die('Sorry, your nonce did not verify.');
 		}
 		global $wpdb;
@@ -92,9 +93,9 @@ class wpdevart_bc_ControllerCalendars {
 		$date_diff = abs($this->get_date_diff($start_date, $end_date));
 		if ($date_diff > 0) {
 			for ($i = 0; $i <= $date_diff; $i++) {
-				$day = date('Y-m-d', strtotime($start_date . " +" . $i . " day"));
-				$week_name = strtolower(date('l', strtotime($start_date . " +" . $i . " day")));
-				$week_day = date('w', strtotime($start_date . " +" . $i . " day"));
+				$day = gmdate('Y-m-d', strtotime($start_date . " +" . $i . " day"));
+				$week_name = strtolower(gmdate('l', strtotime($start_date . " +" . $i . " day")));
+				$week_day = gmdate('w', strtotime($start_date . " +" . $i . " day"));
 
 				/*day info*/
 				$day_info = self::get_info($_POST, $hours_enabled, $hours_interval_enabled, $week_name);
@@ -142,9 +143,9 @@ class wpdevart_bc_ControllerCalendars {
 				}
 			}
 		} elseif ($date_diff == 0 && $start_date) {
-			$day = date('Y-m-d', strtotime($start_date));
-			$week_name = strtolower(date('l', strtotime($start_date)));
-			$week_day = date('w', strtotime($start_date));
+			$day = gmdate('Y-m-d', strtotime($start_date));
+			$week_name = strtolower(gmdate('l', strtotime($start_date)));
+			$week_day = gmdate('w', strtotime($start_date));
 
 
 			/*day info*/
@@ -197,8 +198,8 @@ class wpdevart_bc_ControllerCalendars {
 			wpdevart_bc_Library::redirect(add_query_arg(array(
 				'page' => 'wpdevart-calendars',
 				'task' => 'edit',
-				'current_date' => $current_date,
-				'id' => $id
+				'current_date' => rawurlencode($current_date),
+				'id' => intval($id)
 			), admin_url('admin.php')));
 		}
 	}
@@ -250,24 +251,22 @@ class wpdevart_bc_ControllerCalendars {
 	}
 
 	private function delete($id) {
-		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce($_POST['_wpdevart_bc_nonce'], 'delete_item')) {
+		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['_wpdevart_bc_nonce'])), 'delete_item')) {
 			die('Sorry, your nonce did not verify.');
 		}
 		global $wpdb;
-		$query = $wpdb->prepare('DELETE FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id="%d"', $id);
-		$wpdb->query($query);
+		$wpdb->query($wpdb->prepare('DELETE FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id=%d', $id));
 		$this->display_calendars();
 	}
 
 	private function delete_selected() {
-		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce($_POST['_wpdevart_bc_nonce'], 'delete_item')) {
+		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['_wpdevart_bc_nonce'])), 'delete_item')) {
 			die('Sorry, your nonce did not verify.');
 		}
 		global $wpdb;
-		$check_for_action = (isset($_POST['check_for_action']) ? ($_POST['check_for_action']) : '');
+		$check_for_action = ((isset($_POST['check_for_action']) && is_array($_POST['check_for_action'])) ? array_map('intval', wp_unslash($_POST['check_for_action'])) : '');
 		foreach ($check_for_action as $check) {
-			$query = $wpdb->prepare('DELETE FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id="%d"', $check);
-			$wpdb->query($query);
+			$wpdb->query($wpdb->prepare('DELETE FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id=%d', $check));
 		}
 		$this->display_calendars();
 	}

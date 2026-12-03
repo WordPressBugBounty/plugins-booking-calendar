@@ -30,7 +30,7 @@ class wpdevart_bc_ViewGlobalsettings {
 						),
 						'get_recaptcha' => array(
 							'id'   => 'get_recaptcha',
-							'title' => __('','booking-calendar'),
+							'title' => '',
 							'description' =>'<a href="https://www.google.com/recaptcha/intro/index.html" target="_blank">Get Recaptcha</a>',
 							'type' => 'info',
 							'default' => ''
@@ -54,11 +54,11 @@ class wpdevart_bc_ViewGlobalsettings {
 		<div id="wpdevart_global" class="wpdevart-item-container wpdevart-main-item-container">
 			<div class="div-for-clear">
 				<span class="admin_logo"></span>
-				<h1><?php _e('General Settings','booking-calendar'); ?> </h1>
+				<h1><?php esc_html_e('General Settings','booking-calendar'); ?> </h1>
 			</div>
 			<form action="?page=wpdevart-global-settings" method="post" class="div-for-clear">
 			    <div id="wpdevart_wpdevart-item_title">
-					<input type="button" value="<?php _e('Save','booking-calendar'); ?>" class="action-link wpda-input" name="save" onclick="content_required('save',this)">
+					<input type="button" value="<?php esc_attr_e('Save','booking-calendar'); ?>" class="action-link wpda-input" name="save" onclick="content_required('save',this)">
 				</div>
 				<div id="wpdevart-tabs-container" class="div-for-clear">
 					<div id="wpdevart-tabs-item-container" class="div-for-clear">
