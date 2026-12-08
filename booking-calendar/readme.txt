@@ -4,7 +4,7 @@ Donate link: https://wpdevart.com/wordpress-booking-calendar-plugin/
 Tags: Booking, booking system, appointment booking, Booking calendar, reservation calendar
 Requires at least: 4.7
 Tested up to: 7.1
-Stable tag: 3.3.0
+Stable tag: 3.3.01
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -192,6 +192,14 @@ Then add default hours or add single hour as you need. After that configure the 
 = The pro version is one time pay or not =
 
 Yes dear users, you need to pay only one time for our pro version.
+
+= Can I change which months visitors can open? =
+
+Visitors can open the months from 12 months before the first date you set (or today) to 24 months after the last date you set. Users who manage calendars or reservations can open any month. A developer can change this with the wpdevart_booking_calendar_month_range filter, for example:
+
+`add_filter( 'wpdevart_booking_calendar_month_range', function( $range, $calendar_id ) { $range['max'] = '2030-12'; return $range; }, 10, 2 );`
+
+$range has the keys 'min' and 'max' in the format YYYY-MM. Return false to remove the limit.
 
 == Screenshots ==
 
@@ -1259,6 +1267,12 @@ Yes dear users, you need to pay only one time for our pro version.
 * Code: resolved the issues reported by the Plugin Check plugin (escaping, sanitizing, prepared SQL queries, WordPress date functions).
 * Tested with WordPress 7.1.
 * Thanks to Samdup Choephel for responsibly reporting the SVG upload vulnerability.
+
+= 3.3.01 =
+
+* Fix: the month and year links of the calendar no longer lead search engines and bots through endless past and future months (for example ?date=1044-08). Visitors can open the months from 12 months before the first date you set (or today) to 24 months after the last date you set; days outside these months can not be booked anyway. Users who manage calendars or reservations are not limited.
+* Fix: an invalid ?date value now shows the current month instead of January 1970.
+* New filter wpdevart_booking_calendar_month_range to change the months visitors can open (see the FAQ).
 
 
 == Step by step guide ==

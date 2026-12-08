@@ -121,6 +121,11 @@ class wpdevart_Main {
 		if (isset( $_REQUEST['date'] ) && $_REQUEST['date'] != '') { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only: the date only selects the displayed month.
 			$date = sanitize_text_field( wp_unslash( $_REQUEST['date'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only: the date only selects the displayed month.
 		}
+		/* only a real date (YYYY-MM or YYYY-MM-DD) is used, anything else shows the current month */
+		$date = wpdevart_bc_BookingCalendar::valid_calendar_date( $date );
+		if ( $date == '' ) {
+			$date = gmdate( 'Y-m-d' );
+		}
 		/* Default year and month */
 		if(isset($this->theme_option["default_month"]) && $this->theme_option["default_month"] != 0 && ($ajax == false || isset($data["wpdevart-submit".$submit]))) {
 			$date_m = substr_replace($date,$this->theme_option["default_month"],5,2);
@@ -416,10 +421,11 @@ class wpdevart_Main {
 	public function main_ajax(){
 		$selected = array();
 		$res_id = 0;
+		$date = '';
 		if(isset($_POST['wpdevart_link'])) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_ajax() before this method is called.
 			$link = sanitize_text_field( wp_unslash( $_POST['wpdevart_link'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_ajax() before this method is called.
 			parse_str( $link, $link_arr );
-			$date = $link_arr['?date'];
+			$date = ( isset( $link_arr['?date'] ) && is_string( $link_arr['?date'] ) ) ? $link_arr['?date'] : '';
 		}
 		
 		if(isset($_POST['wpdevart_id'])) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_ajax() before this method is called.

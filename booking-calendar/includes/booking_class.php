@@ -58,6 +58,8 @@ class wpdevart_bc_BookingCalendar {
 		"Sa"
 	);
 	public $year, $month, $day, $month_days_count, $month_start, $month_name, $prev_month, $next_month,$bookings = array();
+	/* first and last month (year * 12 + month - 1) a visitor can open, null = no limit */
+	private $min_month = null, $max_month = null;
 	public static $list_of_animations=array('bounce','flash','pulse','rubberBand','shake','swing','tada','wobble','bounceIn','bounceInDown','bounceInLeft','bounceInRight','bounceInUp','fadeIn','fadeInDown','fadeInDownBig','fadeInLeft','fadeInLeftBig','fadeInRight','fadeInRightBig','fadeInUp','fadeInUpBig','flip','flipInX','flipInY','lightSpeedIn','rotateIn','rotateInDownLeft','rotateInDownRight','rotateInUpLeft','rotateInUpRight','rollIn','zoomIn','zoomInDown','zoomInLeft','zoomInRight','zoomInUp');
 	
 	public function __construct($date, $res, $id, $theme_option, $calendar_data, $form_option, $extra_field, $selected = array(),$ajax = false,$widget=false,$text_for=array()) {
@@ -106,6 +108,8 @@ class wpdevart_bc_BookingCalendar {
 			$date = $this->res["check_in"];
 		elseif (isset($this->res["single_day"]) && $this->res["single_day"])
 			$date = $this->res["single_day"];			
+		/* only a real date (YYYY-MM or YYYY-MM-DD) is used, anything else shows the current month */
+		$date = self::valid_calendar_date($date);
 		if($date == "")
 			$date = gmdate("Y-m-d");
 		$date_array = explode( '-', $date );
@@ -113,22 +117,124 @@ class wpdevart_bc_BookingCalendar {
 		$month     = $date_array[1];
 		$day       = $date_array[2];
 		if (isset( $_REQUEST['year'] ) && $_REQUEST['year'] != '') { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only: only selects the displayed month, cast to int below.
-			$year = intval( $_REQUEST['year'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only: only selects the displayed month.
+			$request_year = intval( $_REQUEST['year'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only: only selects the displayed month.
+			if ( $request_year >= 1 && $request_year <= 9999 ) {
+				$year = $request_year;
+			}
 		}
 		if (isset( $_REQUEST['month'] ) && $_REQUEST['month'] != '') { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only: only selects the displayed month, cast to int below.
-			$month = intval( $_REQUEST['month'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only: only selects the displayed month.
+			$request_month = intval( $_REQUEST['month'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only: only selects the displayed month.
+			if ( $request_month >= 1 && $request_month <= 12 ) {
+				$month = $request_month;
+			}
 		}
 		if (isset( $_REQUEST['day'] ) && $_REQUEST['day'] != '') { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only: only selects the displayed month, cast to int below.
-			$day = intval( $_REQUEST['day'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only: only selects the displayed month.
+			$request_day = intval( $_REQUEST['day'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only: only selects the displayed month.
+			if ( $request_day >= 1 && $request_day <= 31 ) {
+				$day = $request_day;
+			}
 		}
 		$this->month = (int) $month;
 		$this->year  = (int) $year;
 		$this->day   = (int) $day;
+		/* visitors can only open the months around the calendar's dates (see set_visitor_month_range) */
+		$this->set_visitor_month_range();
+		if ( null !== $this->min_month ) {
+			$current_month = $this->year * 12 + $this->month - 1;
+			$allowed_month = max( $this->min_month, min( $this->max_month, $current_month ) );
+			if ( $allowed_month !== $current_month ) {
+				$this->year  = (int) floor( $allowed_month / 12 );
+				$this->month = $allowed_month % 12 + 1;
+				$this->day   = 1;
+			}
+		}
 		$this->month_days_count =  $this->month == 2 ? ($this->year % 4 ? 28 : ($this->year % 100 ? 29 : ($this->year %400 ? 28 : 29))) : (($this->month - 1) % 7 % 2 ? 30 : 31);
 
 		$this->month_start = gmdate('N', strtotime($this->year."-".$this->month."-01"));
 		$this->month_name =__(gmdate('F', strtotime($this->year."-".$this->month."-".$this->day)), 'booking-calendar' ); // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- month names are translated at runtime, the literals are in includes/textfortr.php.
-				
+
+	}
+
+	/* Returns the date as YYYY-MM-DD if it is a real date written as YYYY-MM or YYYY-MM-DD, otherwise ''. */
+	public static function valid_calendar_date( $date ) {
+		if ( ! is_string( $date ) || ! preg_match( '/^(\d{4})-(\d{1,2})(?:-(\d{1,2}))?$/', trim( $date ), $parts ) ) {
+			return '';
+		}
+		$year  = (int) $parts[1];
+		$month = (int) $parts[2];
+		$day   = isset( $parts[3] ) ? (int) $parts[3] : 1;
+		if ( $year < 1 || ! checkdate( $month, $day, $year ) ) {
+			return '';
+		}
+		return sprintf( '%04d-%02d-%02d', $year, $month, $day );
+	}
+
+	/* YYYY-MM for a month number (year * 12 + month - 1). */
+	private static function month_string( $month_number ) {
+		return sprintf( '%04d-%02d', (int) floor( $month_number / 12 ), $month_number % 12 + 1 );
+	}
+
+	/* Users who manage calendars or reservations can open any month (they add availability to empty months). */
+	private static function can_manage_calendar() {
+		if ( ! is_user_logged_in() ) {
+			return false;
+		}
+		$capability = wpdevart_bc_Library::get_capability( 'calendar_page' );
+		return ( ! empty( $capability ) && current_user_can( $capability ) ) || wpdevart_bc_Library::can_manage_reservations();
+	}
+
+	/*
+	 * Months a visitor can open, so that the month and year links do not lead bots through endless
+	 * past and future months: from 12 months before the earliest of today and the first set date, to
+	 * 24 months after the latest of today and the last set date (the theme's default year is included).
+	 * Days without set dates can not be booked, so nothing bookable is hidden.
+	 * Filter 'wpdevart_booking_calendar_month_range': array( 'min' => 'YYYY-MM', 'max' => 'YYYY-MM' ), calendar id. Return false for no limit.
+	 */
+	private function set_visitor_month_range() {
+		if ( self::can_manage_calendar() ) {
+			return;
+		}
+		$today = (int) gmdate( 'Y' ) * 12 + (int) gmdate( 'n' ) - 1;
+		$first = $today;
+		$last  = $today;
+		if ( is_array( $this->calendar_data ) ) {
+			foreach ( $this->calendar_data as $day_data ) {
+				if ( is_array( $day_data ) && isset( $day_data['day'] ) && preg_match( '/^(\d{4})-(\d{2})-\d{2}$/', $day_data['day'], $parts ) ) {
+					$month_number = (int) $parts[1] * 12 + (int) $parts[2] - 1;
+					$first = min( $first, $month_number );
+					$last  = max( $last, $month_number );
+				}
+			}
+		}
+		if ( ! empty( $this->theme_option['default_year'] ) && (int) $this->theme_option['default_year'] > 0 ) {
+			$default_year = (int) $this->theme_option['default_year'];
+			$first = min( $first, $default_year * 12 );
+			$last  = max( $last, $default_year * 12 + 11 );
+		}
+		$min_month = max( 12, $first - 12 );
+		$max_month = $last + 24;
+		$range = apply_filters( 'wpdevart_booking_calendar_month_range', array( 'min' => self::month_string( $min_month ), 'max' => self::month_string( $max_month ) ), (int) $this->id );
+		if ( false === $range ) {
+			return;
+		}
+		if ( is_array( $range ) ) {
+			$filtered_min = isset( $range['min'] ) ? self::valid_calendar_date( (string) $range['min'] ) : '';
+			$filtered_max = isset( $range['max'] ) ? self::valid_calendar_date( (string) $range['max'] ) : '';
+			if ( '' !== $filtered_min && '' !== $filtered_max && $filtered_min <= $filtered_max ) {
+				$min_month = (int) substr( $filtered_min, 0, 4 ) * 12 + (int) substr( $filtered_min, 5, 2 ) - 1;
+				$max_month = (int) substr( $filtered_max, 0, 4 ) * 12 + (int) substr( $filtered_max, 5, 2 ) - 1;
+			}
+		}
+		$this->min_month = $min_month;
+		$this->max_month = $max_month;
+	}
+
+	/* Month/year link of the calendar head; a link outside the visitor range is shown as a hidden, inactive placeholder. */
+	private static function head_link( $date_info, $class, $inner_html, $active ) {
+		if ( $active ) {
+			return '<a href="?date=' . $date_info . '" rel="nofollow, noindex" class="' . $class . '">' . $inner_html . '</a>';
+		}
+		return '<span class="wpda-nav-disabled" aria-hidden="true" style="visibility:hidden">' . $inner_html . '</span>';
 	}
 
     /*############  Reservations function ################*/	
@@ -153,18 +259,36 @@ class wpdevart_bc_BookingCalendar {
 		$next_year_info = $next_year['year'] . '-' . $next_year['month'] . '-' . $next_year['day'];
 		
 		$next_html = '<span class="wpda-month-name">' . $next_date . ' ' . esc_html__( $this->next_month, 'booking-calendar' ) . ' </span><span>></span>'; // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- month names are translated at runtime, the literals are in includes/textfortr.php.
-		
+
+		/* visitor range: no links beyond the first/last month, year links stop at the first/last month */
+		$prev_month_active = $next_month_active = $prev_year_active = $next_year_active = true;
+		$current_month = $this->year * 12 + $this->month - 1;
+		if ( null !== $this->min_month ) {
+			$prev_month_active = ( $current_month - 1 >= $this->min_month );
+			$next_month_active = ( $current_month + 1 <= $this->max_month );
+			if ( $current_month - 12 < $this->min_month ) {
+				$prev_year_active = ( $current_month > $this->min_month );
+				$prev_year_info   = self::month_string( $this->min_month );
+			}
+			if ( $current_month + 12 > $this->max_month ) {
+				$next_year_active = ( $current_month < $this->max_month );
+				$next_year_info   = self::month_string( $this->max_month ) . '-01';
+			}
+		}
+
 		$booking_calendar = '';
 		$booking_calendar .= '<div class="wpda-booking-calendar-head '.esc_attr($reservation).'">';
 		// previous month link
-		$booking_calendar .= '<div class="wpda-previous"><a href="?date=' . $prev_date_info . '" rel="nofollow, noindex" class="wpdevart_link">' . $prev_html . '</a></div>'; 
+		$booking_calendar .= '<div class="wpda-previous">' . self::head_link( $prev_date_info, 'wpdevart_link', $prev_html, $prev_month_active ) . '</div>';
 		//current date info
-		$booking_calendar .= '<div class="current-date-info"><a href="?date=' . $prev_year_info . '" rel="nofollow, noindex" class="wpdevart_link prev_year_info"><</a><span class="wpda-current-year">' . $this->year . '</span><a href="?date=' . $next_year_info . '" rel="nofollow, noindex" class="wpdevart_link next_year_info">></a>&nbsp;';
-		
+		$booking_calendar .= '<div class="current-date-info">' . self::head_link( $prev_year_info, 'wpdevart_link prev_year_info', '<', $prev_year_active ) . '<span class="wpda-current-year">' . $this->year . '</span>' . self::head_link( $next_year_info, 'wpdevart_link next_year_info', '>', $next_year_active ) . '&nbsp;';
+
 		if(isset($this->theme_option['month_select']) && $this->theme_option['month_select'] == "on") {
 			$booking_calendar .= '<select class="wpda-current-month">';
 			for ($i=0; $i<count($this->months); $i++) {
-				$booking_calendar .= '<option ' . (($i == $this->month - 1) ? "selected='selected'" : "") . ' value="?date=' . gmdate( "Y-m-d", strtotime($this->year . '-' . ($i + 1) . '-1') ) . '">'.esc_html__($this->months[ $i ], 'booking-calendar' ).'</option>'; // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- month names are translated at runtime, the literals are in includes/textfortr.php.
+				$option_month = $this->year * 12 + $i;
+				$option_disabled = ( null !== $this->min_month && ( $option_month < $this->min_month || $option_month > $this->max_month ) ) ? ' disabled="disabled"' : '';
+				$booking_calendar .= '<option ' . (($i == $this->month - 1) ? "selected='selected'" : "") . $option_disabled . ' value="?date=' . gmdate( "Y-m-d", strtotime($this->year . '-' . ($i + 1) . '-1') ) . '">'.esc_html__($this->months[ $i ], 'booking-calendar' ).'</option>'; // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- month names are translated at runtime, the literals are in includes/textfortr.php.
 			}
 			$booking_calendar .= '</select>';
 		} else {
@@ -174,7 +298,7 @@ class wpdevart_bc_BookingCalendar {
 		$booking_calendar .= '</div>';
 		
         // next month link
-		$booking_calendar .= '<div class="wpda-next"><a href="?date=' . $next_date_info . '" rel="nofollow, noindex" class="wpdevart_link">' . $next_html . '</a></div>';
+		$booking_calendar .= '<div class="wpda-next">' . self::head_link( $next_date_info, 'wpdevart_link', $next_html, $next_month_active ) . '</div>';
 		$booking_calendar .= '</div>';
         // booking calendar container
 		if( $reservation == "") {
