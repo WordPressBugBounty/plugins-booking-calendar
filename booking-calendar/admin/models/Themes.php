@@ -25,7 +25,7 @@ class wpdevart_bc_ModelThemes {
     );
     if (function_exists('get_current_screen')) {
       $current_page = get_current_screen();
-      $this->no_access = $this->user_role != "administrator" && !$this->permission && $this->user_id !== 0 && is_admin() && isset($current_page->id) && in_array($current_page->id, $pages);
+      $this->no_access = $this->user_role != "administrator" && !$this->permission && $this->user_id !== 0 && is_admin() && isset($current_page->id) && preg_match('/_page_wpdevart-(calendars|reservations|forms|extras|themes)$/', $current_page->id);
     }
   }
 

@@ -17,6 +17,92 @@ class wpdevart_bc_Library {
 		return current_user_can( $capability );
 	}
 
+	/*
+	 * True if the current user may only work with their own items of $page ('calendar_page', 'form_page',
+	 * 'extra_page', 'theme_page'): a logged-in user who is not an administrator and does not have the
+	 * "Can edit other users ..." permission of that page (User Permissions page).
+	 */
+	public static function is_restricted_user( $page ) {
+		if ( ! is_user_logged_in() || current_user_can( 'manage_options' ) ) {
+			return false;
+		}
+		$user = wp_get_current_user();
+		if ( in_array( 'administrator', (array) $user->roles, true ) ) {
+			return false;
+		}
+		return ! self::page_access( $page );
+	}
+
+	/* True if the current user may open or change the item $id of the plugin table $table (wpdevart_calendars, wpdevart_forms, wpdevart_extras, wpdevart_themes). */
+	public static function can_edit_item( $table, $id, $page ) {
+		$id = (int) $id;
+		if ( $id <= 0 || ! self::is_restricted_user( $page ) ) {
+			return true;
+		}
+		global $wpdb;
+		switch ( $table ) {
+			case 'wpdevart_calendars':
+				$owner = $wpdb->get_var( $wpdb->prepare( 'SELECT user_id FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id=%d', $id ) );
+				break;
+			case 'wpdevart_forms':
+				$owner = $wpdb->get_var( $wpdb->prepare( 'SELECT user_id FROM ' . $wpdb->prefix . 'wpdevart_forms WHERE id=%d', $id ) );
+				break;
+			case 'wpdevart_extras':
+				$owner = $wpdb->get_var( $wpdb->prepare( 'SELECT user_id FROM ' . $wpdb->prefix . 'wpdevart_extras WHERE id=%d', $id ) );
+				break;
+			case 'wpdevart_themes':
+				$owner = $wpdb->get_var( $wpdb->prepare( 'SELECT user_id FROM ' . $wpdb->prefix . 'wpdevart_themes WHERE id=%d', $id ) );
+				break;
+			default:
+				return false;
+		}
+		return null === $owner || (int) $owner === get_current_user_id();
+	}
+
+	/* True if the current user may open or change the item 'id' and the selected items 'check_for_action' of the current request. */
+	public static function can_edit_requested_items( $table, $page ) {
+		if ( ! self::can_edit_item( $table, self::get_value( 'id', 0 ), $page ) ) {
+			return false;
+		}
+		$selected = ( isset( $_POST['check_for_action'] ) && is_array( $_POST['check_for_action'] ) ) ? array_map( 'intval', wp_unslash( $_POST['check_for_action'] ) ) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- only reads the selected ids to check them; the task itself verifies its nonce.
+		foreach ( $selected as $item_id ) {
+			if ( ! self::can_edit_item( $table, $item_id, $page ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/* Ids of the calendars of the current user. */
+	public static function own_calendar_ids() {
+		global $wpdb;
+		return array_map( 'intval', $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE user_id=%d', get_current_user_id() ) ) );
+	}
+
+	/* True if the current user may open or change the reservation $res_id (a reservation belongs to the owner of its calendar). */
+	public static function can_edit_reservation( $res_id ) {
+		$res_id = (int) $res_id;
+		if ( $res_id <= 0 || ! self::is_restricted_user( 'calendar_page' ) ) {
+			return true;
+		}
+		global $wpdb;
+		$calendar_id = $wpdb->get_var( $wpdb->prepare( 'SELECT calendar_id FROM ' . $wpdb->prefix . 'wpdevart_reservations WHERE id=%d', $res_id ) );
+		return null === $calendar_id || self::can_edit_item( 'wpdevart_calendars', (int) $calendar_id, 'calendar_page' );
+	}
+
+	/* SQL condition that limits reservations to the calendars of the current user, '' if the user is not restricted. Only contains integer ids. */
+	public static function own_reservations_condition() {
+		if ( ! self::is_restricted_user( 'calendar_page' ) ) {
+			return '';
+		}
+		$ids = self::own_calendar_ids();
+		return ' calendar_id IN (' . ( count( $ids ) ? implode( ',', $ids ) : '0' ) . ')';
+	}
+
+	public static function deny_access() {
+		wp_die( esc_html__( 'Sorry, you are not allowed to access this item.', 'booking-calendar' ), '', array( 'response' => 403 ) );
+	}
+
 	public static function get_capability( $page ) {
 		$capability = 'publish_pages';
 		if ( get_option( 'wpdevart_permissions' ) !== false ) {

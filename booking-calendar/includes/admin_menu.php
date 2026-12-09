@@ -219,11 +219,11 @@ class wpdevart_bc_admin_menu{
 
     public function featured_plugins() {
         $plugins_array=array(
-			'pricing_table'=>array(
-						'image_url'		=>	WPDEVART_URL.'css/images/featured_plugins/pricing_table.png',
-						'site_url'		=>	'https://wpdevart.com/wordpress-pricing-table-plugin/',
-						'title'			=>	'Pricing Table',
-						'description'	=>	'WordPress Pricing Table plugin is a unique and awesome tool for creating responsive and nice pricing tables on your WordPress website.'
+			'deposits-payment-plans'=>array(
+						'image_url'		=>	WPDEVART_URL.'css/images/featured_plugins/deposits-payment-plans.png',
+						'site_url'		=>	'https://wpdevart.com/woocommerce-deposits-payment-plans-plugin/',
+						'title'			=>	'WooCommerce Deposits & Payment Plans',
+						'description'	=>	'Offer deposits, installments, and flexible partial payments. It also takes care of schedules, payment links, and more.'
 						),
 			'coming_soon'=>array(
 						'image_url'		=>	WPDEVART_URL.'css/images/featured_plugins/coming_soon.png',
@@ -231,11 +231,11 @@ class wpdevart_bc_admin_menu{
 						'title'			=>	'Coming soon and Maintenance mode',
 						'description'	=>	'Coming soon and Maintenance mode plugin is an awesome tool to show your visitors that you are working on your website to make it better.'
 						),
-			'countdown_extendet'=>array(
-						'image_url'		=>	WPDEVART_URL.'css/images/featured_plugins/countdown_extendet.png',
-						'site_url'		=>	'https://wordpress.org/plugins/countdown-wpdevart-extended/',
-						'title'			=>	'Countdown Timer � Extended version, Popup Countdown',
-						'description'	=>	'The most functional and beautiful Countdown Timer plugin for WordPress.'
+			'estimated-delivery-date'=>array(
+						'image_url'		=>	WPDEVART_URL.'css/images/featured_plugins/estimated-delivery-date.png',
+						'site_url'		=>	'https://wpdevart.com/woocommerce-estimated-delivery-date-plugin/',
+						'title'			=>	'WooCommerce Estimated Delivery Date',
+						'description'	=>	'This is a powerful tool for adding and managing estimated delivery dates for your products.'
 						),
 			'Contact forms'=>array(
 						'image_url'		=>	WPDEVART_URL.'css/images/featured_plugins/contact_forms.png',
@@ -279,11 +279,11 @@ class wpdevart_bc_admin_menu{
 						'title'			=>	'Facebook Like Box',
 						'description'	=>	'Our Facebook like box plugin will help you to display Facebook like box on your wesite, just add Facebook Like box widget to your sidebar and use it..'
 						),
-			'poll'=>array(
-						'image_url'		=>	WPDEVART_URL.'css/images/featured_plugins/poll.png',
-						'site_url'		=>	'https://wpdevart.com/wordpress-polls-plugin',
-						'title'			=>	'Poll',
-						'description'	=>	'WordPress Polls plugin is an wonderful tool for creating polls and survey forms for your visitors. You can use our polls on widgets, posts and pages.'
+			'pre-order'=>array(
+						'image_url'		=>	WPDEVART_URL.'css/images/featured_plugins/pre-order.png',
+						'site_url'		=>	'https://wpdevart.com/woocommerce-pre-order-plugin-with-deposits/',
+						'title'			=>	'WooCommerce Pre-order',
+						'description'	=>	'This plugin allows you to turn any product into a pre-order item with a release date and countdown.'
 						),		
 			'vertical_menu'=>array(
 						'image_url'		=>	WPDEVART_URL.'css/images/featured_plugins/vertical-menu.png',
@@ -297,13 +297,18 @@ class wpdevart_bc_admin_menu{
 						'title'			=>	'WordPress Organization Chart',
 						'description'	=>	'WordPress organization chart plugin is a great tool for adding organizational charts to your WordPress websites.'
 						),
-			'duplicate_page'=>array(
-						'image_url'		=>	WPDEVART_URL.'css/images/featured_plugins/featured-duplicate.png',
-						'site_url'		=>	'https://wpdevart.com/wordpress-duplicate-page-plugin-easily-clone-posts-and-pages/',
-						'title'			=>	'WordPress Duplicate page',
-						'description'	=>	'Duplicate Page or Post is a great tool that allows duplicating pages and posts. Now you can do it with one click.'
+			'request-quote'=>array(
+						'image_url'		=>	WPDEVART_URL.'css/images/featured_plugins/request-quote.png',
+						'site_url'		=>	'https://wpdevart.com/woocommerce-request-a-quote-plugin/',
+						'title'			=>	'WooCommerce Request a Quote',
+						'description'	=>	'This plugin is very useful if you need to collect quote requests, offer custom deals, and much more.'
 						),						
-			
+			'wishlist-quick-view'=>array(
+						'image_url'		=>	WPDEVART_URL.'css/images/featured_plugins/wishlist-quick-view.png',
+						'site_url'		=>	'https://wpdevart.com/woocommerce-wishlist-quick-view-plugin/',
+						'title'			=>	'WooCommerce Wishlist & Quick View',
+						'description'	=>	'Its functionality allows site visitors to preview products in a quick view pop-up window and add them to their wishlist.'
+						),	
 		);
         $html = '';
         $html .= '<h1 class="wpda_featured_plugins_title">Featured Plugins</h1>';

@@ -41,6 +41,8 @@ class wpdevart_bc_ModelReservations {
 		$wpdevart_serch = isset($_POST['wpdevart_serch']) ? sanitize_text_field(wp_unslash($_POST['wpdevart_serch'])) : '';
 		if ($calendar_id !== 0)
 			$where[] = ' calendar_id=' . $calendar_id;
+		elseif (wpdevart_bc_Library::own_reservations_condition() !== '')
+			$where[] = wpdevart_bc_Library::own_reservations_condition();
 		if ($id != 0) {
 			$where[] = ' id= ' . $id . '';
 		}
@@ -109,6 +111,9 @@ class wpdevart_bc_ModelReservations {
 		if ($calendar_id !== 0) {
 			$_where = 'WHERE calendar_id=' . $calendar_id;
 			$where = $_where . ' AND ';
+		} elseif (wpdevart_bc_Library::own_reservations_condition() !== '') {
+			$_where = 'WHERE' . wpdevart_bc_Library::own_reservations_condition();
+			$where = $_where . ' AND ';
 		} else {
 			$_where = '';
 			$where = '';
@@ -166,6 +171,8 @@ class wpdevart_bc_ModelReservations {
 		$wpdevart_serch = isset($_POST['wpdevart_serch']) ? sanitize_text_field(wp_unslash($_POST['wpdevart_serch'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- read-only list search (no state change); when the filter form is applied the nonce is verified in get_reservations_rows(), which the view calls before this.
 		if ($calendar_id != 0)
 			$where[] = ' calendar_id=' . $calendar_id;
+		elseif (wpdevart_bc_Library::own_reservations_condition() !== '')
+			$where[] = wpdevart_bc_Library::own_reservations_condition();
 		if ($id != 0)
 			$where[] = ' id= ' . $id . '';
 
@@ -415,7 +422,13 @@ class wpdevart_bc_ModelReservations {
 				}
 			}
 		} else {
-			$ress = $wpdb->get_results('SELECT id,calendar_id,date_created FROM ' . $wpdb->prefix . 'wpdevart_reservations  WHERE is_new=1', ARRAY_A);
+			/* a user who can not edit other users' calendars only sees the reservations of their own calendars */
+			$own_ids = wpdevart_bc_Library::is_restricted_user('calendar_page') ? array_merge(wpdevart_bc_Library::own_calendar_ids(), array(0)) : array();
+			if (count($own_ids)) {
+				$ress = $wpdb->get_results($wpdb->prepare('SELECT id,calendar_id,date_created FROM ' . $wpdb->prefix . 'wpdevart_reservations  WHERE is_new=1 AND calendar_id IN (' . implode(',', array_fill(0, count($own_ids), '%d')) . ')', $own_ids), ARRAY_A);
+			} else {
+				$ress = $wpdb->get_results('SELECT id,calendar_id,date_created FROM ' . $wpdb->prefix . 'wpdevart_reservations  WHERE is_new=1', ARRAY_A);
+			}
 			foreach ($ress as $res) {
 				$date_diff = abs($this->get_date_diff($res["date_created"], $today));
 				if ($date_diff > $days_for_new[$res['calendar_id']]) {
@@ -434,7 +447,12 @@ class wpdevart_bc_ModelReservations {
 			$count = $wpdb->get_row($wpdb->prepare('SELECT ' . $wpdb->prefix . 'wpdevart_calendars.title,COUNT(' . $wpdb->prefix . 'wpdevart_reservations.id) AS countRes FROM ' . $wpdb->prefix . 'wpdevart_reservations LEFT JOIN ' . $wpdb->prefix . 'wpdevart_calendars ON ' . $wpdb->prefix . 'wpdevart_reservations.calendar_id=' . $wpdb->prefix . 'wpdevart_calendars.id WHERE ' . $wpdb->prefix . 'wpdevart_reservations.is_new=1 AND calendar_id=%d GROUP BY title', $id), ARRAY_A);
 			$count = array($count);
 		} else {
-			$count = $wpdb->get_results('SELECT ' . $wpdb->prefix . 'wpdevart_calendars.title,COUNT(' . $wpdb->prefix . 'wpdevart_reservations.id) AS countRes FROM ' . $wpdb->prefix . 'wpdevart_reservations LEFT JOIN ' . $wpdb->prefix . 'wpdevart_calendars ON ' . $wpdb->prefix . 'wpdevart_reservations.calendar_id=' . $wpdb->prefix . 'wpdevart_calendars.id WHERE ' . $wpdb->prefix . 'wpdevart_reservations.is_new=1 GROUP BY title', ARRAY_A);
+			$own_ids = wpdevart_bc_Library::is_restricted_user('calendar_page') ? array_merge(wpdevart_bc_Library::own_calendar_ids(), array(0)) : array();
+			if (count($own_ids)) {
+				$count = $wpdb->get_results($wpdb->prepare('SELECT ' . $wpdb->prefix . 'wpdevart_calendars.title,COUNT(' . $wpdb->prefix . 'wpdevart_reservations.id) AS countRes FROM ' . $wpdb->prefix . 'wpdevart_reservations LEFT JOIN ' . $wpdb->prefix . 'wpdevart_calendars ON ' . $wpdb->prefix . 'wpdevart_reservations.calendar_id=' . $wpdb->prefix . 'wpdevart_calendars.id WHERE ' . $wpdb->prefix . 'wpdevart_reservations.is_new=1 AND calendar_id IN (' . implode(',', array_fill(0, count($own_ids), '%d')) . ') GROUP BY title', $own_ids), ARRAY_A);
+			} else {
+				$count = $wpdb->get_results('SELECT ' . $wpdb->prefix . 'wpdevart_calendars.title,COUNT(' . $wpdb->prefix . 'wpdevart_reservations.id) AS countRes FROM ' . $wpdb->prefix . 'wpdevart_reservations LEFT JOIN ' . $wpdb->prefix . 'wpdevart_calendars ON ' . $wpdb->prefix . 'wpdevart_reservations.calendar_id=' . $wpdb->prefix . 'wpdevart_calendars.id WHERE ' . $wpdb->prefix . 'wpdevart_reservations.is_new=1 GROUP BY title', ARRAY_A);
+			}
 		}
 
 		return $count;

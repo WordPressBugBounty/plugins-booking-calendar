@@ -5,6 +5,8 @@ class wpdevart_bc_ModelCalendars {
   private $user_role = "";
   private $permission = false;
   private $no_access = false;
+  /* calendar rows of other users are hidden on the Calendars page (top-level menu, screen id 'toplevel_page_wpdevart-calendars') */
+  private $own_calendars_only = false;
 
   public function __construct() {
     $current_user = get_current_user_id();
@@ -27,7 +29,13 @@ class wpdevart_bc_ModelCalendars {
       $current_page = get_current_screen();
       $this->no_access = $this->user_role != "administrator" && !$this->permission && $this->user_id !== 0
         && is_admin() && isset($current_page->id) && in_array($current_page->id, $pages);
+      $this->own_calendars_only = is_admin() && isset($current_page->id) && preg_match('/_page_wpdevart-calendars$/', $current_page->id)
+        && wpdevart_bc_Library::is_restricted_user('calendar_page');
     }
+  }
+
+  private function restrict_calendar_rows() {
+    return $this->no_access || $this->own_calendars_only;
   }
 
   public function get_calendars_rows() {
@@ -42,13 +50,13 @@ class wpdevart_bc_ModelCalendars {
     $order_by = ' ORDER BY `' . $order_by . '` ' . $order;
     if (isset($_POST['search_value']) && (sanitize_text_field(wp_unslash($_POST['search_value'])) != '')) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- read-only search of the admin list; no state change.
       $like = '%' . $wpdb->esc_like(sanitize_text_field(wp_unslash($_POST['search_value']))) . '%'; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- read-only search of the admin list; no state change.
-      if ($this->no_access) {
+      if ($this->restrict_calendar_rows()) {
         $query = $wpdb->prepare('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE title LIKE %s AND user_id=%d ' . $order_by . ' LIMIT %d,20', $like, $this->user_id, $limit); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $order_by is a whitelisted column name plus asc/desc.
       } else {
         $query = $wpdb->prepare('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE title LIKE %s ' . $order_by . ' LIMIT %d,20', $like, $limit); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $order_by is a whitelisted column name plus asc/desc.
       }
     } else {
-      if ($this->no_access) {
+      if ($this->restrict_calendar_rows()) {
         $query = $wpdb->prepare("SELECT * FROM " . $wpdb->prefix . "wpdevart_calendars WHERE user_id=%d " . $order_by . " LIMIT %d,20", $this->user_id, $limit); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $order_by is a whitelisted column name plus asc/desc.
       } else {
         $query = $wpdb->prepare("SELECT * FROM " . $wpdb->prefix . "wpdevart_calendars " . $order_by . " LIMIT %d,20", $limit); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $order_by is a whitelisted column name plus asc/desc.
@@ -61,7 +69,7 @@ class wpdevart_bc_ModelCalendars {
 
   public function get_calendar_rows($id) {
     global $wpdb;
-    if ($this->no_access) {
+    if ($this->restrict_calendar_rows()) {
       $row = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id=%d AND user_id=%d', $id, $this->user_id), ARRAY_A);
     } else {
       $row = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id=%d', $id), ARRAY_A);
@@ -73,13 +81,13 @@ class wpdevart_bc_ModelCalendars {
     global $wpdb;
     if (isset($_POST['search_value']) && (sanitize_text_field(wp_unslash($_POST['search_value'])) != '')) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- read-only search of the admin list; no state change.
       $like = '%' . $wpdb->esc_like(sanitize_text_field(wp_unslash($_POST['search_value']))) . '%'; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- read-only search of the admin list; no state change.
-      if ($this->no_access) {
+      if ($this->restrict_calendar_rows()) {
         $total = $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ".$wpdb->prefix."wpdevart_calendars WHERE title LIKE %s AND user_id=%d', $like, $this->user_id));
       } else {
         $total = $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ".$wpdb->prefix."wpdevart_calendars WHERE title LIKE %s', $like));
       }
     } else {
-      if ($this->no_access) {
+      if ($this->restrict_calendar_rows()) {
         $total = $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE user_id=%d', $this->user_id));
       } else {
         $total = $wpdb->get_var('SELECT COUNT(*) FROM ' . $wpdb->prefix . 'wpdevart_calendars');

@@ -3,8 +3,8 @@ Contributors: wpdevart
 Donate link: https://wpdevart.com/wordpress-booking-calendar-plugin/
 Tags: Booking, booking system, appointment booking, Booking calendar, reservation calendar
 Requires at least: 4.7
-Tested up to: 7.1
-Stable tag: 3.3.01
+Tested up to: 7.2
+Stable tag: 3.3.02
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -88,6 +88,18 @@ You can upgrade the free version to [Pro version](https://wpdevart.com/wordpress
 
 This plugin is one of the most important tool for any reservation website. Scheduling engine is an handy tool for creating any type of Scheduling system(for example Hotel and Restaurant booking, salon booking, meeting room booking, travel and tour shedulding, service and seat shedulding, car rent, event booking ...).
 You can also use our plugin for cottages, hotel rooms, houses, villas, apartments, bikes, technics, pools, beauty salons, spas, massage therapists, coaching, phone advice, consultation, conference, course, fitness center, yoga class or gym reservations. Our plugin will be helpful if you have one of this professions - doctor, dentists, clinic, medical, photographer, lawyer etc.
+
+### Our Plugins
+
+[WooCommerce Request a Quote Plugin](https://wordpress.org/plugins/wpdevart-request-a-quote-quote-to-order-for-woocommerce/)
+[WooCommerce Estimated Delivery Date Plugin](https://wordpress.org/plugins/wpdevart-estimated-delivery-date-for-woocommerce/)
+[WooCommerce Pre-Orders Plugin](https://wordpress.org/plugins/wpdevart-pre-orders-for-woocommerce/)
+[WooCommerce Wishlist Plugin](https://wordpress.org/plugins/wda-wishlist-and-quick-view-for-woocommerce/)
+[Duplicate & Repeat Orders for WooCommerce](https://wordpress.org/plugins/wpdevart-duplicate-repeat-orders-for-woocommerce/)
+[AI Schema & GEO for WooCommerce](https://wordpress.org/plugins/wda-ai-schema-geo-for-woocommerce/)
+[WordPress Countdown Plugin](https://wordpress.org/plugins/widget-countdown/)
+[WordPress Coming Soon Plugin](https://wordpress.org/plugins/coming-soon-page/)
+[WordPress Organization Chart Plugin](https://wordpress.org/plugins/organization-chart/)
 
 == External services ==
 
@@ -1273,6 +1285,10 @@ $range has the keys 'min' and 'max' in the format YYYY-MM. Return false to remov
 * Fix: the month and year links of the calendar no longer lead search engines and bots through endless past and future months (for example ?date=1044-08). Visitors can open the months from 12 months before the first date you set (or today) to 24 months after the last date you set; days outside these months can not be booked anyway. Users who manage calendars or reservations are not limited.
 * Fix: an invalid ?date value now shows the current month instead of January 1970.
 * New filter wpdevart_booking_calendar_month_range to change the months visitors can open (see the FAQ).
+
+= 3.3.02 =
+
+* Security: users who are not administrators (for example Editors) can open, change, duplicate or delete only their own calendars, themes, forms and extras, and work only with the reservations of their own calendars, unless they have the "Can edit other users ..." permission of that page (CVE-2026-147572). Thanks to Wordfence PRISM for responsibly reporting the issue.
 
 
 == Step by step guide ==

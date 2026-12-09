@@ -14,6 +14,10 @@ class wpdevart_bc_ControllerCalendars {
 	public function perform() {
 		$task = wpdevart_bc_Library::get_value('task');
 		$id = wpdevart_bc_Library::get_value('id', 0);
+		/* a user who can not edit other users' calendars can only open and change their own */
+		if (! wpdevart_bc_Library::can_edit_requested_items('wpdevart_calendars', 'calendar_page')) {
+			wpdevart_bc_Library::deny_access();
+		}
 		$action = wpdevart_bc_Library::get_value('action');
 		if (method_exists($this, $task)) {
 			$this->$task($id);

@@ -443,11 +443,11 @@ class wpdevart_Main {
 		if(isset($_POST['wpdevart_hours'])) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_ajax() before this method is called.
 			$selected['hours'] = sanitize_text_field( wp_unslash( $_POST['wpdevart_hours'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_ajax() before this method is called.
 		}
-		if(isset($_POST['wpdevart_reserv_id']) && wpdevart_bc_Library::can_manage_reservations()) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_ajax() before this method is called.
+		if(isset($_POST['wpdevart_reserv_id']) && wpdevart_bc_Library::can_manage_reservations() && wpdevart_bc_Library::can_edit_reservation(intval($_POST['wpdevart_reserv_id']))) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_ajax() before this method is called.
 			$res_id = intval($_POST['wpdevart_reserv_id']); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce checked by check_ajax_referer() in wpdevart_bc_calendar::wpdevart_ajax() before this method is called.
 		}
 
-		if(isset($reserv) && $reserv == "true" && wpdevart_bc_Library::can_manage_reservations()) {
+		if(isset($reserv) && $reserv == "true" && wpdevart_bc_Library::can_manage_reservations() && wpdevart_bc_Library::can_edit_item('wpdevart_calendars', isset($id) ? $id : 0, 'calendar_page')) {
 			echo $this->main_booking_calendar_res($date,true); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- calendar HTML, every dynamic part is escaped where it is built (wpdevart_Main::main_booking_calendar() and wpdevart_bc_BookingCalendar).
 		} elseif(isset($selected['hours']) && $selected['hours'] == "true") {
 			echo $this->main_booking_calendar($id, $res_id,'',false,array(),array(),"",$selected); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- calendar HTML, every dynamic part is escaped where it is built (wpdevart_Main::main_booking_calendar() and wpdevart_bc_BookingCalendar).
@@ -569,6 +569,10 @@ class wpdevart_Main {
 		}
 		if(isset($_POST['wpdevart_id'])) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce and capability checked in wpdevart_bc_calendar::wpdevart_quick_update() before this method is called.
 			$id = sanitize_text_field( wp_unslash( $_POST['wpdevart_id'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce and capability checked in wpdevart_bc_calendar::wpdevart_quick_update() before this method is called.
+		}
+		/* a user who can not edit other users' calendars can only change the reservations of their own calendars */
+		if ( ! wpdevart_bc_Library::can_edit_reservation( (int) $id ) ) {
+			die('Request has failed.');
 		}
 		$update_res = $wpdb->update($wpdb->prefix . 'wpdevart_reservations',
 			array('payment_status' => $data,

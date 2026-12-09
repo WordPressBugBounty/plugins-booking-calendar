@@ -15,11 +15,29 @@ class wpdevart_bc_ControllerReservations {
 		$task = wpdevart_bc_Library::get_value('task');
 		$id = wpdevart_bc_Library::get_value('id', 0);
 		$action = wpdevart_bc_Library::get_value('action');
+		/* a user who can not edit other users' calendars can only work with the reservations of their own calendars ('id' of the save task is the form number, not a reservation) */
+		if (! self::can_access_requested_reservations($task === 'save' ? 0 : $id)) {
+			wpdevart_bc_Library::deny_access();
+		}
 		if (method_exists($this, $task)) {
 			$this->$task($id);
 		} else {
 			$this->display_reservations();
 		}
+	}
+
+	/* True if the current user may work with the requested calendar, the reservation $res_id and the selected reservations. */
+	public static function can_access_requested_reservations($res_id = 0) {
+		if (! wpdevart_bc_Library::can_edit_item('wpdevart_calendars', wpdevart_bc_Library::get_value('calendar_id', 0), 'calendar_page') || ! wpdevart_bc_Library::can_edit_reservation($res_id)) {
+			return false;
+		}
+		$selected = (isset($_POST['check_for_action']) && is_array($_POST['check_for_action'])) ? array_map('intval', wp_unslash($_POST['check_for_action'])) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- only reads the selected ids to check them; the task itself verifies its nonce.
+		foreach ($selected as $selected_id) {
+			if (! wpdevart_bc_Library::can_edit_reservation($selected_id)) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	private function display_reservations($id = 0, $send_mail = array()) {
@@ -276,6 +294,9 @@ class wpdevart_bc_ControllerReservations {
 	}
 	public function export_as_csv() {
 		global $wpdb;
+		if (! self::can_access_requested_reservations()) {
+			wpdevart_bc_Library::deny_access();
+		}
 		$calendar_id = wpdevart_bc_Library::get_value("calendar_id", 0);
 		$reservations = $this->model->get_reservations_for_export();
 
