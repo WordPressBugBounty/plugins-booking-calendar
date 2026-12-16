@@ -4,7 +4,7 @@ Donate link: https://wpdevart.com/wordpress-booking-calendar-plugin/
 Tags: Booking, booking system, appointment booking, Booking calendar, reservation calendar
 Requires at least: 4.7
 Tested up to: 7.2
-Stable tag: 3.3.02
+Stable tag: 3.3.03
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -1290,6 +1290,9 @@ $range has the keys 'min' and 'max' in the format YYYY-MM. Return false to remov
 
 * Security: users who are not administrators (for example Editors) can open, change, duplicate or delete only their own calendars, themes, forms and extras, and work only with the reservations of their own calendars, unless they have the "Can edit other users ..." permission of that page (CVE-2026-147572). Thanks to Wordfence PRISM for responsibly reporting the issue.
 
+= 3.3.03 =
+
+* Minor changes have been made.
 
 == Step by step guide ==
 

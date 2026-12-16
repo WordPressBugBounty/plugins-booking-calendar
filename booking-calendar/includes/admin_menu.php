@@ -433,18 +433,6 @@ class wpdevart_bc_admin_menu{
                 'title' => 'Clothing',
                 'description' => 'The Clothing WordPress theme is one of the best responsive eCommerce themes available for WordPress.',
             ),
-            'weddingphotography' => array(
-                'image_url' => WPDEVART_URL.'css/images/featured_themes/weddingphotography.jpg',
-                'site_url' => 'https://wpdevart.com/wordpress-wedding-photography-theme/',
-                'title' => 'Wedding Photography',
-                'description' => 'WordPress Wedding Photography theme is one of the best themes specially designed for wedding photographers or photography companies.',
-            ),
-            'petshop' => array(
-                'image_url' => WPDEVART_URL.'css/images/featured_themes/petshop.jpg',
-                'site_url' => 'https://wpdevart.com/wordpress-pet-shop-theme/',
-                'title' => 'Pet Shop',
-                'description' => 'Pet Shop is a powerful and well-designed WooCommerce WordPress theme.',
-            ),
         );
         $html = '';
         $html .= '<div class="wpdevart_main"><h1 class="wpda_featured_themes_title">Featured Themes</h1>';

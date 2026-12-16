@@ -5,7 +5,7 @@
  * Plugin URI: https://wpdevart.com/wordpress-booking-calendar-plugin
  * Author URI: https://wpdevart.com 
  * Description: WordPress Booking Calendar plugin is an awesome tool to create a booking system for your website. Create booking calendars in a few minutes.
- * Version: 3.3.02
+ * Version: 3.3.03
  * Author: WpDevArt
  * License: GPLv3
  * License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -17,7 +17,7 @@ defined('ABSPATH') || die('Access Denied');
 /* phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- queries on this plugin's own custom tables; there is no WordPress API for them. */
 class wpdevart_bc_calendar {
 
-	protected $version = "3.3.0";
+	protected $version = "3.3.03";
 	protected $prefix = 'wpdevart';
 	public $options;
 	public static $booking_count = 1;
