@@ -4,7 +4,7 @@ Donate link: https://wpdevart.com/wordpress-booking-calendar-plugin/
 Tags: Booking, booking system, appointment booking, Booking calendar, reservation calendar
 Requires at least: 4.7
 Tested up to: 7.2
-Stable tag: 3.3.03
+Stable tag: 3.3.04
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -1293,6 +1293,10 @@ $range has the keys 'min' and 'max' in the format YYYY-MM. Return false to remov
 = 3.3.03 =
 
 * Minor changes have been made.
+
+= 3.3.04 =
+
+* Security: the server now checks a booking the same way as the booking form: only days and hours that are open in the calendar can be booked, dates in the past can not be booked, and the minimum and maximum number of days or hours are respected. Bookings that users who manage reservations add in the admin are not limited. Thanks to Faizan BALOCH for responsibly reporting the issue.
 
 == Step by step guide ==
 

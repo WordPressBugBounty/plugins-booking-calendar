@@ -1778,6 +1778,8 @@ class wpdevart_bc_BookingCalendar {
 			'extras' => $extra_data,
 			'day_count' => $item_count,
 			'price_for_night' => (isset($this->theme_option['price_for_night']) && $this->theme_option['price_for_night'] == "on"),
+			/* a booking from the booking form gets the checks of the form (open days and hours, no past dates, min/max stay); users who manage reservations may still book any day */
+			'public' => !$can_manage,
 		);
 		$check_price = new wpdevartCeck($this->theme_option, $check_data);
 		$check = $check_price->check_price();
