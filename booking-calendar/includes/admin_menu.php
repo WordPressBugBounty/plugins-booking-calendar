@@ -267,11 +267,11 @@ class wpdevart_bc_admin_menu{
 						'title'			=>	'WordPress Countdown plugin',
 						'description'	=>	'WordPress Countdown plugin is an nice tool to create and insert countdown timers into your posts/pages and widgets.'
 						),
-            'facebook-comments'=>array(
-						'image_url'		=>	WPDEVART_URL.'css/images/featured_plugins/facebook-comments-icon.png',
-						'site_url'		=>	'https://wpdevart.com/wordpress-facebook-comments-plugin/',
-						'title'			=>	'WordPress Facebook comments',
-						'description'	=>	'Our Facebook comments plugin will help you to display Facebook Comments on your website. You can use Facebook Comments on your pages/posts.'
+            'duplicate-page'=>array(
+						'image_url'		=>	WPDEVART_URL.'css/images/featured_plugins/duplicate-page.png',
+						'site_url'		=>	'https://wpdevart.com/wordpress-duplicate-page-plugin-easily-clone-posts-and-pages/',
+						'title'			=>	'WordPress Duplicate plugin',
+						'description'	=>	'Our WordPress duplicate plugin lets you clone any page, post, custom post type item, WooCommerce product, or navigation menu with one click.'
 						),						
 			'facebook'=>array(
 						'image_url'		=>	WPDEVART_URL.'css/images/featured_plugins/facebook.png',
