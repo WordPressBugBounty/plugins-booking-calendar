@@ -6,6 +6,33 @@ class wpdevart_bc_ViewReservations {
 		$this->model_obj = $model;
     }
 
+	/* The button of the timeline next to the other views. */
+	private function timeline_button() {
+		if (WPDEVART_PRO != "extended") : ?>
+			<span id="view_timeline" class="pro-field"><span class="reservation-item-info"><?php esc_html_e('Timeline','booking-calendar'); ?><span class="pro_feature">(Extended Feature!)</span></span></span>
+		<?php else : ?>
+			<a id="view_timeline" href="<?php echo esc_url(add_query_arg(array( 'page' => 'wpdevart-reservations', 'task' => 'timeline' ), admin_url('admin.php'))); ?>"><span class="reservation-item-info"><?php esc_html_e('Timeline','booking-calendar'); ?></span></a>
+		<?php endif;
+	}
+
+	/* All calendars and their bookings side by side; the table itself comes from the Extended version. */
+	public function timeline() { ?>
+		<div id="wpdevart_reservations_container" class="wpdevart-list-container timeline-view">
+			<div id="reservation_header" class="div-for-clear">
+				<div class="div-for-clear">
+					<span class="admin_logo"></span>
+					<h1><?php esc_html_e('Timeline','booking-calendar'); ?> </h1>
+				</div>
+				<a id="view_list" href="<?php echo esc_url(add_query_arg(array( 'page' => 'wpdevart-reservations' ), admin_url('admin.php'))); ?>"><span class="reservation-item-info"><?php esc_html_e('Reservation List View','booking-calendar'); ?></span></a>
+				<a id="view_calendar" href="<?php echo esc_url(add_query_arg(array( 'page' => 'wpdevart-reservations', 'task' => 'display_month_reservations' ), admin_url('admin.php'))); ?>"><span class="reservation-item-info"><?php esc_html_e('Reservation Month View','booking-calendar'); ?></span></a>
+				<span id="view_timeline"><span class="reservation-item-info"><?php esc_html_e('Timeline','booking-calendar'); ?></span></span>
+				<a id="add_reservation" href="<?php echo esc_url(add_query_arg(array( 'page' => 'wpdevart-reservations', 'task' => 'add' ), admin_url('admin.php'))); ?>" class="add-reservation"><span class="plus">+</span><span class="reservation-item-info"><?php esc_html_e('Add Reservation','booking-calendar'); ?></span></a>
+			</div>
+			<?php do_action('wpdevart_booking_timeline', $this->model_obj->get_calendar_rows()); ?>
+		</div>
+	<?php
+	}
+
     /*############  Reservations function ################*/
 	
     public function display_reservations($id=0,$send_mails = array()) {
@@ -37,7 +64,7 @@ class wpdevart_bc_ViewReservations {
 			}
 		}
 		
-		if((isset($theme_options["pay_in_cash"]) && $theme_options["pay_in_cash"] == "on") || (isset($theme_options["paypal"]) && $theme_options["paypal"] == "on")){
+		if(array_filter(array('pay_in_cash', 'bank_transfer', 'paypal', 'stripe'), function($method) use ($theme_options) { return isset($theme_options[$method]) && $theme_options[$method] == "on"; })){
 			$class = "with_paymants";
 		}
 		?>
@@ -61,6 +88,7 @@ class wpdevart_bc_ViewReservations {
 					<?php else : ?>
 						<a id="view_calendar" href="<?php echo esc_url(add_query_arg(array( 'page' => 'wpdevart-reservations', 'calendar_id' => esc_attr($calendar_id), 'task' => 'display_month_reservations' ), admin_url('admin.php'))); ?>"><span class="reservation-item-info"><?php esc_html_e('Reservation Month View','booking-calendar'); ?></span></a>
 					<?php endif; ?>
+					<?php $this->timeline_button(); ?>
 					<a id="add_reservation" href="<?php echo esc_url(add_query_arg(array( 'page' => 'wpdevart-reservations', 'calendar_id' => esc_attr($calendar_id),'task' => 'add' ), admin_url('admin.php'))); ?>" class="add-reservation"><span class="plus">+</span><span class="reservation-item-info"><?php esc_html_e('Add Reservation','booking-calendar'); ?></span></a>
 				</div>
 			</form>
@@ -80,9 +108,9 @@ class wpdevart_bc_ViewReservations {
 					</div>
 					<div class="wpdevart_action_filters_container">
 						<div id="wpdevart_tab_1_container" class="wpdevart_container show">
-							<?php if(count($new_res)) {
+							<?php if(count(array_filter($new_res))) {
 								if($calendar_id == 0){
-									echo '<div class="new_reservation_info"><span class="form_info header_info"><span class="form_label">Calendar name</span> <span class="form_value">'.esc_html__("New reservations",'booking-calendar').'</span></span>';
+									echo '<div class="new_reservation_info"><span class="form_info header_info"><span class="form_label">'.esc_html__("Calendar name",'booking-calendar').'</span> <span class="form_value">'.esc_html__("New reservations",'booking-calendar').'</span></span>';
 									foreach($new_res as $res){
 										if(is_array($res))
 											echo '<span class="form_info"><span class="form_label">'.esc_html($res["title"]).'</span> <span class="form_value"><span>'.esc_html($res["countRes"]).'</span></span></span>';
@@ -96,6 +124,8 @@ class wpdevart_bc_ViewReservations {
 									}
 									echo '</div>';
 								}
+							} else {
+								echo '<p class="wpdevart-no-new">' . esc_html__('There are no new reservations.','booking-calendar') . '</p>';
 							} ?>
 						</div>
 						<div id="wpdevart_tab_2_container" class="wpdevart_container">
@@ -113,31 +143,31 @@ class wpdevart_bc_ViewReservations {
 						    <div class="filter_item status_filter_item">
 								<label class="filter_item_label"><?php esc_html_e('Select Status','booking-calendar'); ?></label>
 								<div class="filter_fild_item stylesh-checkbox">
-									<input type="checkbox" name="reserv_status[]" id="res_approved" value="approved" <?php checked(isset($_POST["reserv_status"]) && in_array("approved",$_POST["reserv_status"])); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- display-only: re-checks the status filter of the capability-restricted Reservations list; the filter submit is nonce-checked in wpdevart_bc_ModelReservations::get_reservations_rows(). ?>><label for="res_approved" class="label_switch"><?php esc_html_e('Approved','booking-calendar'); ?></label>
+									<input type="checkbox" name="reserv_status[]" id="res_approved" value="approved" <?php checked(isset($_POST["reserv_status"]) && in_array("approved",(array) $_POST["reserv_status"])); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- display-only: re-checks the status filter of the capability-restricted Reservations list; the filter submit is nonce-checked in wpdevart_bc_ModelReservations::get_reservations_rows(). ?>><label for="res_approved" class="label_switch"><?php esc_html_e('Approved','booking-calendar'); ?></label>
 								</div>	
 								<div class="filter_fild_item stylesh-checkbox">
-									<input type="checkbox" name="reserv_status[]" id="res_canceled" value="canceled" <?php checked(isset($_POST["reserv_status"]) && in_array("canceled",$_POST["reserv_status"])); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- display-only: re-checks the status filter of the capability-restricted Reservations list; the filter submit is nonce-checked in wpdevart_bc_ModelReservations::get_reservations_rows(). ?>><label for="res_canceled" class="label_switch"><?php esc_html_e('Canceled','booking-calendar'); ?></label>
+									<input type="checkbox" name="reserv_status[]" id="res_canceled" value="canceled" <?php checked(isset($_POST["reserv_status"]) && in_array("canceled",(array) $_POST["reserv_status"])); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- display-only: re-checks the status filter of the capability-restricted Reservations list; the filter submit is nonce-checked in wpdevart_bc_ModelReservations::get_reservations_rows(). ?>><label for="res_canceled" class="label_switch"><?php esc_html_e('Canceled','booking-calendar'); ?></label>
 								</div>
 								<div class="filter_fild_item stylesh-checkbox">
-									<input type="checkbox" name="reserv_status[]" id="res_rejected" value="rejected" <?php checked(isset($_POST["reserv_status"]) && in_array("rejected",$_POST["reserv_status"])); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- display-only: re-checks the status filter of the capability-restricted Reservations list; the filter submit is nonce-checked in wpdevart_bc_ModelReservations::get_reservations_rows(). ?>><label for="res_rejected" class="label_switch"><?php esc_html_e('Rejected','booking-calendar'); ?></label>
+									<input type="checkbox" name="reserv_status[]" id="res_rejected" value="rejected" <?php checked(isset($_POST["reserv_status"]) && in_array("rejected",(array) $_POST["reserv_status"])); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- display-only: re-checks the status filter of the capability-restricted Reservations list; the filter submit is nonce-checked in wpdevart_bc_ModelReservations::get_reservations_rows(). ?>><label for="res_rejected" class="label_switch"><?php esc_html_e('Rejected','booking-calendar'); ?></label>
 								</div>	
 								<div class="filter_fild_item stylesh-checkbox">
-									<input type="checkbox" name="reserv_status[]" id="res_pending" value="pending" <?php checked(isset($_POST["reserv_status"]) && in_array("pending",$_POST["reserv_status"])); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- display-only: re-checks the status filter of the capability-restricted Reservations list; the filter submit is nonce-checked in wpdevart_bc_ModelReservations::get_reservations_rows(). ?>><label for="res_pending" class="label_switch"><?php esc_html_e('Pending','booking-calendar'); ?></label>
+									<input type="checkbox" name="reserv_status[]" id="res_pending" value="pending" <?php checked(isset($_POST["reserv_status"]) && in_array("pending",(array) $_POST["reserv_status"])); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- display-only: re-checks the status filter of the capability-restricted Reservations list; the filter submit is nonce-checked in wpdevart_bc_ModelReservations::get_reservations_rows(). ?>><label for="res_pending" class="label_switch"><?php esc_html_e('Pending','booking-calendar'); ?></label>
 								</div>	
 							</div>
 							<div class="filter_item period_filter_item">
 								<label class="filter_item_label"><?php esc_html_e('Period','booking-calendar'); ?></label>
 								<div class="filter_fild_item">
-									<input type="text" name="reserv_period_start" value="<?php echo (isset($_POST["reserv_period_start"])? esc_js(sanitize_text_field(wp_unslash($_POST["reserv_period_start"]))) : ""); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- display-only: re-fills the period filter of the capability-restricted Reservations list; the filter submit is nonce-checked in wpdevart_bc_ModelReservations::get_reservations_rows(). ?>" class="admin_datepicker" placeholder="<?php esc_attr_e('Check in','booking-calendar'); ?>">
+									<input type="text" name="reserv_period_start" value="<?php echo (isset($_POST["reserv_period_start"])? esc_attr(sanitize_text_field(wp_unslash($_POST["reserv_period_start"]))) : ""); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- display-only: re-fills the period filter of the capability-restricted Reservations list; the filter submit is nonce-checked in wpdevart_bc_ModelReservations::get_reservations_rows(). ?>" class="admin_datepicker" placeholder="<?php esc_attr_e('Check in','booking-calendar'); ?>">
 								</div>
 								<div class="filter_fild_item">
-									<input type="text" name="reserv_period_end" value="<?php echo (isset($_POST["reserv_period_end"])? esc_js(sanitize_text_field(wp_unslash($_POST["reserv_period_end"]))) : ""); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- display-only: re-fills the period filter of the capability-restricted Reservations list; the filter submit is nonce-checked in wpdevart_bc_ModelReservations::get_reservations_rows(). ?>" class="admin_datepicker" placeholder="<?php esc_attr_e('Check out','booking-calendar'); ?>">
+									<input type="text" name="reserv_period_end" value="<?php echo (isset($_POST["reserv_period_end"])? esc_attr(sanitize_text_field(wp_unslash($_POST["reserv_period_end"]))) : ""); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- display-only: re-fills the period filter of the capability-restricted Reservations list; the filter submit is nonce-checked in wpdevart_bc_ModelReservations::get_reservations_rows(). ?>" class="admin_datepicker" placeholder="<?php esc_attr_e('Check out','booking-calendar'); ?>">
 								</div>
 							</div>
 							<div class="filter_item searchs_filter_item">
 								<label class="filter_item_label"><?php esc_html_e('Search','booking-calendar'); ?></label>
 								<div class="filter_fild_item">
-									<input type="text" name="wpdevart_serch" value="<?php echo (isset($_POST["wpdevart_serch"])? esc_js(sanitize_text_field(wp_unslash($_POST["wpdevart_serch"]))) : ""); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- display-only: re-fills the search filter of the capability-restricted Reservations list; the filter submit is nonce-checked in wpdevart_bc_ModelReservations::get_reservations_rows(). ?>">
+									<input type="text" name="wpdevart_serch" value="<?php echo (isset($_POST["wpdevart_serch"])? esc_attr(sanitize_text_field(wp_unslash($_POST["wpdevart_serch"]))) : ""); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- display-only: re-fills the search filter of the capability-restricted Reservations list; the filter submit is nonce-checked in wpdevart_bc_ModelReservations::get_reservations_rows(). ?>">
 								</div>
 							</div>
 							
@@ -160,8 +190,8 @@ class wpdevart_bc_ViewReservations {
 				wpdevart_bc_Library::items_nav($items_nav['limit'],$items_nav['total'],'reservations_form');
 			}	?>			
 			<table class="wp-list-table widefat fixed pages wpdevart-table wpdevart-reservations-table"> 
-				<tr>
-					<thead>
+				<thead>
+					<tr>
 						<th class="check-column"><input type="checkbox" name="check_all" onclick="check_all_checkboxes(this,'check_for_action');"></th>
 						<th class="small-column <?php echo (($res_order_by == 'id')? esc_attr($res_order_class) : ""); ?>"><a onclick="wpdevart_set_value('order_by', 'id'); wpdevart_set_value('asc_desc', '<?php echo (($res_order_by == 'id' && $asc_desc == 'asc') ? 'desc' : 'asc'); ?>');wpdevart_form_submit(event, 'reservations_form')" href=""><span><?php esc_html_e('ID','booking-calendar'); ?></span><span class="sorting-indicator"></span></a></th>
 						<th class="average-column <?php echo (($res_order_by == 'status')? esc_attr($res_order_class) : ""); ?>"><a onclick="wpdevart_set_value('order_by', 'status'); wpdevart_set_value('asc_desc', '<?php echo (($res_order_by == 'status' && $asc_desc == 'asc') ? 'desc' : 'asc'); ?>');wpdevart_form_submit(event, 'reservations_form')" href=""><span><?php esc_html_e('Status','booking-calendar'); ?></span><span class="sorting-indicator"></span></a></th>
@@ -170,8 +200,9 @@ class wpdevart_bc_ViewReservations {
 							<th class="pay_info"><?php esc_html_e('Payment information','booking-calendar'); ?></th>
 						<?php endif; ?>
 						<th class="medium-column"><?php esc_html_e('Reservation dates','booking-calendar'); ?></th>
-					</thead>
-				</tr>
+					</tr>
+				</thead>
+				<tbody>
 				<?php
 				if($calendar_id != 0) {
 					foreach ( $rows as $row ) {
@@ -181,6 +212,8 @@ class wpdevart_bc_ViewReservations {
 						$hour_html = "";
 						$sale_percent_html = "";
 						$pay_info = array();
+						$billing_data = array();
+						$shipping_data = array();
 						if(isset($row->pay_id)){
 							$pay_info["payment_id"] = $row->pay_id;
 							$pay_info["payment_price"] = $row->payment_price;
@@ -206,15 +239,15 @@ class wpdevart_bc_ViewReservations {
 							$date_format = "F d, Y";
 						}
 						if($row->check_in) {
-							$check_in = gmdate($date_format, strtotime($row->check_in));
-							$check_out = gmdate($date_format, strtotime($row->check_out));
+							$check_in = wpdevart_bc_Library::date_text($date_format, $row->check_in);
+							$check_out = wpdevart_bc_Library::date_text($date_format, $row->check_out);
 						} else {
-							$single_day = gmdate($date_format, strtotime($row->single_day));
+							$single_day = wpdevart_bc_Library::date_text($date_format, $row->single_day);
 						}
 						if(isset($single_day)) {
 							$unique_id = $row->calendar_id."_".$row->single_day;
 							$day_hours = $this->model_obj->get_date_data( $unique_id );
-							$day_hours = json_decode($day_hours, true);
+							$day_hours = json_decode((string) $day_hours, true);
 						}
 						if(isset($row->start_hour) && $row->start_hour != "") {
 							$hour_html = $row->start_hour;
@@ -223,11 +256,10 @@ class wpdevart_bc_ViewReservations {
 							$hour_html = $hour_html." - ".$row->end_hour;
 						}
 						if(isset($row->sale_percent) && !empty($row->sale_percent)){
+							$sale_percent = wpdevart_bc_Library::before_discount((array) $row);
 							if($row->sale_type == "price"){
-								$sale_percent = floatval($row->total_price) + floatval($row->sale_percent);
 								$sale_percent_html = ($cur_pos == "before" ? $row->currency : '') . $sale_percent . ($cur_pos == "after" ? $row->currency : '') . " - " . ($cur_pos == "before" ? $row->currency : '') . $row->sale_percent . ($cur_pos == "after" ? $row->currency : '') ." = ";
 							}else{
-								$sale_percent = floatval($row->sale_percent) != 100 ? (floatval($row->total_price) * 100) / (100 - floatval($row->sale_percent)) : $row->price;
 								$sale_percent_html = ($cur_pos == "before" ? $row->currency : '') . $sale_percent . ($cur_pos == "after" ? $row->currency : '') . " - " . $row->sale_percent . "% = ";
 							}
 							
@@ -244,8 +276,8 @@ class wpdevart_bc_ViewReservations {
 						<tr id="id_<?php echo esc_attr($row->id); ?>">
 							<td><input type="checkbox" name="check_for_action[]" class="check_for_action" value="<?php echo esc_attr($row->id); ?>"></td>
 							<td><?php echo esc_html($row->id); ?></td>
-							<td><span class="reserv_status reserv_status_<?php echo esc_attr($row->status); ?>"><?php echo esc_html($status); ?><span></td>
-							<td>
+							<td><span class="reserv_status reserv_status_<?php echo esc_attr($row->status); ?>"><?php echo esc_html($status); ?></span></td>
+							<td class="column-info">
 							<div class="reserv-info div-for-clear">
 								<div class='reserv-info-container'>
 									<h5  class="reserv-info-open-title"><?php esc_html_e('Details','booking-calendar'); ?><span class="reserv-info-open"><i class="fa fa-chevron-down" aria-hidden="true"></i></span></h5>
@@ -253,6 +285,14 @@ class wpdevart_bc_ViewReservations {
 									<?php if(!isset($theme_options['hide_price'])) { ?>
 									<span class='form_info'><span class='form_label'><?php esc_html_e('Price','booking-calendar'); ?></span> <span class='form_value'><?php echo ($cur_pos == "before" ? esc_html($row->currency) : '') . esc_html($row->price) . (($cur_pos == "after") ? esc_html($row->currency) : ''); ?></span></span>
 									<span class='form_info'><span class='form_label'><?php esc_html_e('Total Price','booking-calendar'); ?></span> <span class='form_value'><?php echo esc_html($sale_percent_html) . ($cur_pos == "before" ? esc_html($row->currency) : '') . esc_html($row->total_price) . ($cur_pos == "after" ? esc_html($row->currency) : ''); ?></span></span>
+									<?php }
+									$payment_text = (WPDEVART_PRO != "extended" || $class == "") ? wpdevart_bc_Bookings::payment_text((array) $row) : '';
+									if($payment_text != "") { ?>
+									<span class='form_info'><span class='form_label'><?php esc_html_e('Payment','booking-calendar'); ?></span> <span class='form_value'><?php echo esc_html($payment_text); ?></span></span>
+									<?php }
+									$canceled_text = wpdevart_bc_Bookings::canceled_text((array) $row);
+									if($canceled_text != "") { ?>
+									<span class='form_info wpdevart-canceled-text'><?php echo esc_html($canceled_text); ?></span>
 									<?php } ?>
 								</div>
 								
@@ -267,14 +307,14 @@ class wpdevart_bc_ViewReservations {
 										<?php  $start = 0;
 										$count = 0;
 										foreach($day_hours["hours"] as $key => $hour) {
-											if($key == $row->start_hour) {
+											if((string) $key === (string) $row->start_hour) {
 												$start = 1;
 											} 
 											if($start == 1 && (!($row->end_hour == "" && $count == 1))) { ?>
 												<span class='form_info'><span class='form_label'><?php echo esc_html($key); ?></span> <span class='form_value'><?php echo ($cur_pos == "before" ? esc_html($row->currency) : '').(isset($hour["price"]) ? esc_html($hour["price"]) : "").($cur_pos == "after" ? esc_html($row->currency) : ''); ?><span class="hour-info"><?php echo (isset($hour["info_users"])) ? esc_html($hour["info_users"]) : ""; ?></span></span></span>
 											<?php $count += 1;
 											}
-											if($key == $row->end_hour){ 
+											if((string) $key === (string) $row->end_hour){ 
 												$start = 0;
 											}
 										} ?>
@@ -288,16 +328,14 @@ class wpdevart_bc_ViewReservations {
 									$reserv_info .= "<h5>" .esc_html__("Contact Information",'booking-calendar')."</h5>";
 									foreach($form_data as $form_fild_data) {
 										if($form_fild_data['type'] == 'countries' && trim($form_fild_data['value']) != "") {
-											$reserv_info .= "<span class='form_info'><span class='form_label'>". esc_html(wpdevart_bc_Library::translated_text($form_fild_data["label"])) ."</span> <span class='form_value'>". esc_html($countries[$form_fild_data["value"]]) ."</span></span>";
+											$reserv_info .= "<span class='form_info'><span class='form_label'>". esc_html(wpdevart_bc_Library::translated_text($form_fild_data["label"])) ."</span> <span class='form_value'>". esc_html(isset($countries[$form_fild_data["value"]]) ? $countries[$form_fild_data["value"]] : $form_fild_data["value"]) ."</span></span>";
 										}else {
 											$value = $form_fild_data["value"];
-											if(strpos($form_fild_data["value"], "|wpdev|") !== false){
-												$value = explode("|wpdev|",$form_fild_data["value"]);
-												$value = implode(", ",$value);
-											}
 											if($form_fild_data["type"] == "upload" && trim($value) != "")
-												$value = "<a href='" . $value . "' target='_blank'>" . __("File", 'booking-calendar') . "</a>";
-											$reserv_info .= "<span class='form_info'><span class='form_label'>". esc_html(wpdevart_bc_Library::translated_text($form_fild_data["label"])) ."</span> <span class='form_value'>". esc_html($value) ."</span></span>";
+												$value = "<a href='" . esc_url($value) . "' target='_blank' rel='noopener'>" . esc_html__("File", 'booking-calendar') . "</a>";
+											else
+												$value = wpdevart_bc_Library::answer_html($value);
+											$reserv_info .= "<span class='form_info'><span class='form_label'>". esc_html(wpdevart_bc_Library::translated_text($form_fild_data["label"])) ."</span> <span class='form_value'>". $value ."</span></span>";
 										}
 									}
 									$reserv_info .= "</div>";
@@ -307,7 +345,9 @@ class wpdevart_bc_ViewReservations {
 									$reserv_info .= "<div class='reserv-info-container'>";
 									$reserv_info .= "<h5>" .esc_html__("Extra Information",'booking-calendar')."</h5>";
 									foreach($extras_data as $extra_data) {
-										$reserv_info .= "<h6>".esc_html(wpdevart_bc_Library::translated_text($extra_data["group_label"]))."</h6>";
+										if($extra_data["group_label"] !== "") {
+											$reserv_info .= "<h6>".esc_html(wpdevart_bc_Library::translated_text($extra_data["group_label"]))."</h6>";
+										}
 										$reserv_info .= "<span class='form_info'><span class='form_label'>". esc_html(wpdevart_bc_Library::translated_text($extra_data["label"])) ."</span>"; 
 										$reserv_info .= "<span class='form_value'>";
 										if($extra_data["price_type"] == "percent") {
@@ -328,14 +368,9 @@ class wpdevart_bc_ViewReservations {
 									$reserv_info .= "<h5>" .esc_html__("Billing address",'booking-calendar')."</h5>";
 									foreach($billing_data as $form_fild_data) {
 										if($form_fild_data['type'] == 'countries' && trim($form_fild_data['value']) != "") {
-											$reserv_info .= "<span class='form_info'><span class='form_label'>". esc_html(wpdevart_bc_Library::translated_text($form_fild_data["label"])) ."</span> <span class='form_value'>". esc_html($countries[$form_fild_data["value"]]) ."</span></span>";
+											$reserv_info .= "<span class='form_info'><span class='form_label'>". esc_html(wpdevart_bc_Library::translated_text($form_fild_data["label"])) ."</span> <span class='form_value'>". esc_html(isset($countries[$form_fild_data["value"]]) ? $countries[$form_fild_data["value"]] : $form_fild_data["value"]) ."</span></span>";
 										}else {
-											$value = $form_fild_data["value"];
-											if(strpos($form_fild_data["value"], "|wpdev|") !== false){
-												$value = explode("|wpdev|",$form_fild_data["value"]);
-												$value = implode(", ",$value);
-											}
-											$reserv_info .= "<span class='form_info'><span class='form_label'>". esc_html(wpdevart_bc_Library::translated_text($form_fild_data["label"])) ."</span> <span class='form_value'>". esc_html($value) ."</span></span>";
+											$reserv_info .= "<span class='form_info'><span class='form_label'>". esc_html(wpdevart_bc_Library::translated_text($form_fild_data["label"])) ."</span> <span class='form_value'>". wpdevart_bc_Library::answer_html($form_fild_data["value"]) ."</span></span>";
 										}
 									}
 									$reserv_info .= "</div>";
@@ -346,24 +381,22 @@ class wpdevart_bc_ViewReservations {
 									$reserv_info .= "<h5>" .esc_html__("Shipping address",'booking-calendar')."</h5>";
 									foreach($shipping_data as $form_fild_data) {
 										if($form_fild_data['type'] == 'countries' && trim($form_fild_data['value']) != "") {
-											$reserv_info .= "<span class='form_info'><span class='form_label'>". esc_html(wpdevart_bc_Library::translated_text($form_fild_data["label"])) ."</span> <span class='form_value'>". esc_html($countries[$form_fild_data["value"]]) ."</span></span>";
+											$reserv_info .= "<span class='form_info'><span class='form_label'>". esc_html(wpdevart_bc_Library::translated_text($form_fild_data["label"])) ."</span> <span class='form_value'>". esc_html(isset($countries[$form_fild_data["value"]]) ? $countries[$form_fild_data["value"]] : $form_fild_data["value"]) ."</span></span>";
 										}else {
-											$value = $form_fild_data["value"];
-											if(strpos($form_fild_data["value"], "|wpdev|") !== false){
-												$value = explode("|wpdev|",$form_fild_data["value"]);
-												$value = implode(", ",$value);
-											}
-											$reserv_info .= "<span class='form_info'><span class='form_label'>". esc_html(wpdevart_bc_Library::translated_text($form_fild_data["label"])) ."</span> <span class='form_value'>". esc_html($value) ."</span></span>";
+											$reserv_info .= "<span class='form_info'><span class='form_label'>". esc_html(wpdevart_bc_Library::translated_text($form_fild_data["label"])) ."</span> <span class='form_value'>". wpdevart_bc_Library::answer_html($form_fild_data["value"]) ."</span></span>";
 										}
 									}
 									$reserv_info .= "</div>";
 								}
-								echo wp_kses($reserv_info, array('div' => array('class' => array()), 'h5' => array(), 'h6' => array(), 'span' => array('class' => array())));	?> 		
+								echo wp_kses($reserv_info, array('div' => array('class' => array()), 'h5' => array(), 'h6' => array(), 'br' => array(), 'span' => array('class' => array()), 'a' => array('href' => array(), 'target' => array(), 'rel' => array())));	?> 		
 							  </div>
 							</td>
 							<?php if(WPDEVART_PRO == "extended" && $class != "") : ?>
-								<td>
-								<?php if(isset($theme_options["paypal"]) && $theme_options["paypal"] == "on" && $row->payment_method == "paypal") : ?>
+								<td class="column-pay">
+								<?php
+								$payment_column = apply_filters('wpdevart_booking_payment_column', '', $row, $theme_options);
+								echo wp_kses($payment_column, array('div' => array('class' => array()), 'h5' => array('class' => array()), 'span' => array('class' => array()), 'br' => array(), 'i' => array('class' => array()), 'a' => array('href' => array(), 'class' => array(), 'target' => array(), 'rel' => array(), 'title' => array()), 'button' => array('type' => array(), 'class' => array(), 'data-id' => array(), 'data-amount' => array(), 'data-currency' => array())));
+								if($payment_column == "" && isset($theme_options["paypal"]) && $theme_options["paypal"] == "on" && $row->payment_method == "paypal") : ?>
 									<div class="reserv-info div-for-clear">
 										<div class='reserv-info-container'>
 											<h5  class="reserv-info-open-title"><?php esc_html_e('Payment method - Paypal','booking-calendar'); ?>
@@ -393,17 +426,20 @@ class wpdevart_bc_ViewReservations {
 										</div>
 									  </div>
 								  <?php endif; ?>
-								  <?php if(isset($theme_options["pay_in_cash"]) && $theme_options["pay_in_cash"] == "on"&& $row->payment_method == "pay_in_cash") : ?>
+								  <?php if($payment_column == "" && isset($theme_options["pay_in_cash"]) && $theme_options["pay_in_cash"] == "on"&& $row->payment_method == "pay_in_cash") : ?>
 									<div class="reserv-info div-for-clear">
 										<div class='reserv-info-container'>
 											<h5  class="reserv-info-open-title"><?php esc_html_e('Payment method - Pay in cash','booking-calendar'); ?></h5>
 											<span class='form_info'><span class='form_label'><?php esc_html_e('Payment Status','booking-calendar'); ?></span> <span class='form_value'><span class="payment_status pay_in_cash"><?php echo esc_html($row->payment_status); ?></span></span></span>
 										</div>
 									</div>
-								  <?php endif; ?>
+								  <?php endif;
+								/* buttons for the payments (Extended) */
+								echo wp_kses(apply_filters('wpdevart_booking_payment_actions', '', $row, $theme_options), array('div' => array('class' => array()), 'span' => array('class' => array()), 'button' => array('type' => array(), 'class' => array(), 'data-id' => array(), 'data-amount' => array(), 'data-currency' => array(), 'data-methods' => array())));
+								?>
 								</td>
 							<?php endif; ?>
-							<td>
+							<td class="column-dates">
 							<?php
 								if($check_in != "" && $check_out != "") {
 									echo esc_html($check_in). "-" .esc_html($check_out);
@@ -415,12 +451,12 @@ class wpdevart_bc_ViewReservations {
 								} 
 								
 								if(isset($row->is_new) && $row->is_new == 1){ ?>
-									<a href=''  onclick="wpdevart_set_value('task','mark_read'); wpdevart_set_value('cur_id','<?php echo esc_attr($row->id); ?>'); wpdevart_form_submit(event, 'reservations_form')" title="<?php esc_attr_e("Mark as read","booking-calendar"); ?>"><span class='new_res'><?php esc_html_e("New","booking-calendar"); ?></span>
+									<a href=''  onclick="wpdevart_set_value('task','mark_read'); wpdevart_set_value('cur_id','<?php echo esc_attr($row->id); ?>'); wpdevart_form_submit(event, 'reservations_form')" title="<?php esc_attr_e("Mark as read","booking-calendar"); ?>"><span class='new_res'><?php esc_html_e("New","booking-calendar"); ?></span></a>
 								<?php } ?>
 						   </td>
 						</tr>   
 						<tr>   
-							<td colspan="<?php echo (WPDEVART_PRO == "extended" && $class != "") ? "5" : "4"; ?>">
+							<td class="column-buttons" colspan="<?php echo (WPDEVART_PRO == "extended" && $class != "") ? "5" : "4"; ?>">
 							<span class="buttons">
 								<?php if($row->status == "pending" || $row->status == "canceled" || $row->status == "rejected") { ?>
 									<a href="" onclick="wpdevart_set_value('task','approve'); wpdevart_set_value('cur_id','<?php echo esc_attr($row->id); ?>'); wpdevart_form_submit(event, 'reservations_form')"  class="action-button approve-button" ><?php esc_html_e('Approve','booking-calendar'); ?></a>
@@ -439,7 +475,7 @@ class wpdevart_bc_ViewReservations {
 									<span>(Extended)</span>
 								<?php endif; ?>
 								</a>	
-							  <?php if(isset($row->payment_status) && $row->payment_status != "") :?>
+							  <?php if(WPDEVART_PRO == "extended" && $class != "" && isset($row->payment_status) && $row->payment_status != "") : /* the status is shown in the payment column */ ?>
 								<a  onclick="quick_edit(this,'<?php echo esc_attr($row->id); ?>');"  class="action-button quick-edit-button wpdevart-button"><?php esc_html_e('Payment Status Edit','booking-calendar'); ?></a>
 							  <?php endif; ?>
 								<a  onclick="cancel_edit(this,'<?php echo esc_attr($row->id); ?>');"  class="action-button cancel-edit-button wpdevart-button cancel_<?php echo esc_attr($row->id); ?>"><?php esc_html_e('Cancel','booking-calendar'); ?></a>
@@ -452,7 +488,13 @@ class wpdevart_bc_ViewReservations {
 							</td>
 						</tr>
 				<?php	}
-				 } ?>
+				 }
+				 if($calendar_id == 0 || !count((array) $rows)) { ?>
+						<tr class="no-items">
+							<td class="colspanchange" colspan="<?php echo (WPDEVART_PRO == "extended" && $class != "") ? 6 : 5; ?>"><?php $calendar_id == 0 ? esc_html_e('Select a calendar to see its reservations.','booking-calendar') : esc_html_e('No reservations found.','booking-calendar'); ?></td>
+						</tr>
+				<?php } ?>
+				</tbody>
 			</table>
 			
 			<input type="hidden" name="task" id="task" value="">
@@ -488,6 +530,7 @@ class wpdevart_bc_ViewReservations {
 					</select>
 					<a id="view_list" href="<?php echo esc_url(add_query_arg(array( 'page' => 'wpdevart-reservations', 'calendar_id' => esc_attr($calendar_id),'task' => 'display_reservations' ), admin_url('admin.php'))); ?>"><span class="reservation-item-info"><?php esc_html_e('Reservation List View','booking-calendar'); ?></span></a>
 					<span id="view_calendar"><span class="reservation-item-info"><?php esc_html_e('Reservation Month View','booking-calendar'); ?></span></span>
+					<?php $this->timeline_button(); ?>
 					<a id="add_reservation" href="<?php echo esc_url(add_query_arg(array( 'page' => 'wpdevart-reservations', 'calendar_id' => esc_attr($calendar_id),'task' => 'add' ), admin_url('admin.php'))); ?>" class="add-reservation"><span class="plus">+</span><span class="reservation-item-info"><?php esc_html_e('Add Reservation','booking-calendar'); ?></span></a>
 				</div>
 				
@@ -531,6 +574,7 @@ class wpdevart_bc_ViewReservations {
 						<?php else : ?>
 							<a id="view_calendar" href="<?php echo esc_url(add_query_arg(array( 'page' => 'wpdevart-reservations', 'calendar_id' => esc_attr($calendar_id),'task' => 'display_month_reservations' ), admin_url('admin.php'))); ?>"><span class="reservation-item-info"><?php esc_html_e('Reservation Month View','booking-calendar'); ?></span></a>
 						<?php endif; ?>
+						<?php $this->timeline_button(); ?>
 						<span id="add_reservation" class="add-reservation"><span class="plus">+</span><span class="reservation-item-info"><?php esc_html_e('Add Reservation','booking-calendar'); ?></span></span>
 					</div>
 					<input type="hidden" name="task" id="task" value="add">

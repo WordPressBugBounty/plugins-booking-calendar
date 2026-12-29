@@ -59,9 +59,10 @@ class wpdevart_bc_ModelForms {
     return $rows;
   }
 
-  public function get_form_rows($id) {
+  /* $any: also the form of another user (for a calendar that uses it) */
+  public function get_form_rows($id, $any = false) {
     global $wpdb;
-    if ($this->no_access) {
+    if ($this->no_access && !$any) {
       $row = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_forms WHERE id=%d AND user_id=%d', $id, $this->user_id));
     } else {
       $row = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_forms WHERE id=%d', $id));
@@ -107,6 +108,15 @@ class wpdevart_bc_ModelForms {
       if (in_array($form_id, $row)) {
         $exists = true;
         break;
+      }
+    }
+    /* the form of the billing or shipping address of a theme */
+    foreach ($exists ? array() : $wpdb->get_col('SELECT value FROM ' . $wpdb->prefix . 'wpdevart_themes') as $value) {
+      $theme = json_decode((string) $value, true);
+      foreach (array('billing', 'shipping') as $address) {
+        if (isset($theme['enable_' . $address . '_address'], $theme[$address . '_address_form']) && $theme['enable_' . $address . '_address'] == 'on' && (int) $theme[$address . '_address_form'] === (int) $form_id) {
+          return true;
+        }
       }
     }
     return $exists;

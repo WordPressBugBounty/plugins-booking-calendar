@@ -1,0 +1,23 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "wpdevart/booking-calendar",
+	"title": "Booking Calendar",
+	"category": "widgets",
+	"icon": "calendar-alt",
+	"description": "Shows a calendar with its booking form.",
+	"keywords": [ "booking", "calendar", "appointment", "reservation" ],
+	"textdomain": "booking-calendar",
+	"attributes": {
+		"id": {
+			"type": "integer",
+			"default": 0
+		}
+	},
+	"supports": {
+		"html": false,
+		"align": [ "wide", "full" ]
+	},
+	"editorScript": "wpdevart-block-editor",
+	"editorStyle": "wpdevart-block-editor"
+}

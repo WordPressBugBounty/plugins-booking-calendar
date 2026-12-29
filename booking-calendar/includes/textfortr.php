@@ -109,6 +109,8 @@ __( "Email on canceled to user doesn't send","booking-calendar");
 __("Email on delete to user doesn't send","booking-calendar");
 __( "Pay in cash","booking-calendar");
 __( "Pay with PayPal","booking-calendar");
+__( "Pay by card","booking-calendar");
+__( "Bank transfer","booking-calendar");
 __("Same as billing info","booking-calendar");
 
 

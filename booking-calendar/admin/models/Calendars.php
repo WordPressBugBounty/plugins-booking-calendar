@@ -82,9 +82,9 @@ class wpdevart_bc_ModelCalendars {
     if (isset($_POST['search_value']) && (sanitize_text_field(wp_unslash($_POST['search_value'])) != '')) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- read-only search of the admin list; no state change.
       $like = '%' . $wpdb->esc_like(sanitize_text_field(wp_unslash($_POST['search_value']))) . '%'; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- read-only search of the admin list; no state change.
       if ($this->restrict_calendar_rows()) {
-        $total = $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ".$wpdb->prefix."wpdevart_calendars WHERE title LIKE %s AND user_id=%d', $like, $this->user_id));
+        $total = $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE title LIKE %s AND user_id=%d', $like, $this->user_id));
       } else {
-        $total = $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ".$wpdb->prefix."wpdevart_calendars WHERE title LIKE %s', $like));
+        $total = $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE title LIKE %s', $like));
       }
     } else {
       if ($this->restrict_calendar_rows()) {
@@ -114,6 +114,26 @@ class wpdevart_bc_ModelCalendars {
   }
 
 
+  /* The theme, form and extras a calendar uses: theme_id, form_id, extra_id => array(id, title). */
+  public function get_used($id) {
+    global $wpdb;
+    $used = array();
+    $ids = $this->get_ids($id);
+    if ($ids) {
+      $titles = array(
+        'theme_id' => $wpdb->get_var($wpdb->prepare('SELECT title FROM ' . $wpdb->prefix . 'wpdevart_themes WHERE id=%d', $ids['theme_id'])),
+        'form_id' => $wpdb->get_var($wpdb->prepare('SELECT title FROM ' . $wpdb->prefix . 'wpdevart_forms WHERE id=%d', $ids['form_id'])),
+        'extra_id' => $wpdb->get_var($wpdb->prepare('SELECT title FROM ' . $wpdb->prefix . 'wpdevart_extras WHERE id=%d', $ids['extra_id'])),
+      );
+      foreach ($titles as $key => $title) {
+        if (!is_null($title)) {
+          $used[$key] = array($ids[$key], $title);
+        }
+      }
+    }
+    return $used;
+  }
+
   public function get_db_days($id) {
     global $wpdb;
     $row = $wpdb->get_results($wpdb->prepare('SELECT unique_id FROM ' . $wpdb->prefix . 'wpdevart_dates WHERE calendar_id=%d', $id), ARRAY_A);
@@ -121,11 +141,9 @@ class wpdevart_bc_ModelCalendars {
     return $row;
   }
 
+  /* The days as a guest can book them: with the dates blocked by other sites. */
   public function get_db_days_data($id) {
-    global $wpdb;
-    $row = $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_dates WHERE calendar_id=%d', $id), ARRAY_A);
-
-    return $row;
+    return wpdevart_bc_Blocked_Days::rows($id);
   }
 
   public function get_setting_rows() {
@@ -143,7 +161,7 @@ class wpdevart_bc_ModelCalendars {
   public function get_setting_row($id) {
     global $wpdb;
     $row = $wpdb->get_var($wpdb->prepare('SELECT value FROM ' . $wpdb->prefix . 'wpdevart_themes WHERE id=%d', $id));
-    $theme_info = json_decode($row, true);
+    $theme_info = json_decode((string) $row, true);
 
     return $theme_info;
   }

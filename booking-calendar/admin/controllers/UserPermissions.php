@@ -14,7 +14,7 @@ class wpdevart_bc_ControllerUserpermissions {
 		$task = wpdevart_bc_Library::get_value('task');
 		$id = wpdevart_bc_Library::get_value('id', 0);
 		$action = wpdevart_bc_Library::get_value('action');
-		if (method_exists($this, $task)) {
+		if ($task === 'save') {
 		  $this->$task($id);
 		}
 		else {

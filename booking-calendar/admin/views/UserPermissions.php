@@ -94,7 +94,7 @@ class wpdevart_bc_ViewUserpermissions {
 				'valid_options' => $this->get_users(),
 				'type' => 'select',
 				'pro' => 'pro',
-				'default' => 'publish_pages'
+				'default' => 'manage_options'
 			)
 		);
 		?>
@@ -127,7 +127,7 @@ class wpdevart_bc_ViewUserpermissions {
     <?php 
 	}
 	 private function get_users(){
-		$users_role = get_option("wp_user_roles");
+		$users_role = wp_roles()->roles; /* the option name of the roles depends on the table prefix */
 		$users = array(   
 		    "manage_options" => __("Administrator",'booking-calendar'),
 			"publish_pages" => __("Editor",'booking-calendar'), 	

@@ -12,8 +12,8 @@ class wpdevart_bc_Widget extends WP_Widget {
 
     function widget($args, $instance) {
         extract($args);
-		$title =  sanitize_text_field( $instance['title']);
-		$id =  sanitize_text_field( $instance['id']);
+		$title = isset($instance['title']) ? sanitize_text_field($instance['title']) : '';
+		$id = isset($instance['id']) ? sanitize_text_field($instance['id']) : 0;
         echo $before_widget; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- sidebar wrapper markup supplied by the theme (register_sidebar()) through the widget $args.
 		if ( $title ) {
 			echo $before_title . esc_html($title) . $after_title; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $before_title/$after_title are the theme's sidebar wrapper markup (register_sidebar()); the title itself is escaped.
@@ -21,6 +21,7 @@ class wpdevart_bc_Widget extends WP_Widget {
 		$calendar_class = new wpdevart_bc_calendar();
 		$calendar = $calendar_class->wpdevart_booking_calendar($id, 0, "", false, array(),array(),"",true);
 		echo $calendar; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- calendar/form HTML (with inline script) returned by wpdevart_bc_calendar::wpdevart_booking_calendar(), built by includes/main_class.php and includes/booking_class.php, which escape the dynamic values where they build them.
+		wpdevart_bc_calendar::$widget_count += 1;
         echo $after_widget; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- sidebar wrapper markup supplied by the theme (register_sidebar()) through the widget $args.
     }
 

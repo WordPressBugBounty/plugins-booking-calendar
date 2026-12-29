@@ -34,8 +34,8 @@ class wpdevart_bc_ViewThemes {
 			<form action="admin.php?page=wpdevart-themes" method="post" id="themes_form">
 			<?php wpdevart_bc_Library::items_nav($items_nav['limit'],$items_nav['total'],'themes_form'); ?>
 				<table class="wp-list-table widefat fixed pages wpdevart-table"> 
-					<tr>
-						<thead>
+					<thead>
+						<tr>
 							<th class="check-column"><input type="checkbox" name="check_all" onclick="check_all_checkboxes(this,'check_for_action');"></th>
 							<th class="small-column"><?php esc_html_e('ID','booking-calendar'); ?></th>
 							<th><?php esc_html_e('Title','booking-calendar'); ?></th>
@@ -45,18 +45,19 @@ class wpdevart_bc_ViewThemes {
 							<th class="action-column action-column-duplicate"><?php esc_html_e('Duplicate','booking-calendar'); ?></th>
 							<th class="action-column"><?php esc_html_e('Edit','booking-calendar'); ?></th>
 							<th class="action-column"><?php esc_html_e('Delete','booking-calendar'); ?></th>
-						</thead>
-					<tr>
+						</tr>
+					</thead>
+					<tbody>
 					<?php
 						foreach ( $rows as $row ) { ?>
 							<tr>
 								<td><input type="checkbox" name="check_for_action[]" class="check_for_action" value="<?php echo intval($row->id); ?>"></td>
 								<td><?php echo intval($row->id); ?></td>
-								<td><a href="<?php echo esc_url(add_query_arg(array( 'page' => 'wpdevart-themes', 'task' => 'edit', 'id' => intval($row->id) ), admin_url('admin.php'))); ?>"><?php echo esc_html($row->title); ?></a></td>
+								<td class="column-title"><a href="<?php echo esc_url(add_query_arg(array( 'page' => 'wpdevart-themes', 'task' => 'edit', 'id' => intval($row->id) ), admin_url('admin.php'))); ?>"><?php echo esc_html($row->title); ?></a></td>
 								<?php if($role == "administrator"){
                                      $user = $row->user_id;
 									 $user_info = get_userdata( $user ); ?>
-									<td><a href="<?php echo esc_url(get_edit_user_link( $user )); ?>"><?php echo ($user_info)? esc_html($user_info->user_login) : ""; ?></a></td>
+									<td class="column-user"><a href="<?php echo esc_url(get_edit_user_link( $user )); ?>"><?php echo ($user_info)? esc_html($user_info->user_login) : ""; ?></a></td>
 								<?php } ?>	
 								<td><a href="<?php echo esc_url(add_query_arg(array( 'page' => 'wpdevart-themes', 'task' => 'duplicate', 'id' => intval($row->id), '_wpdevart_bc_nonce' => wp_create_nonce( 'duplicate_item' ) ), admin_url('admin.php'))); ?>"><?php esc_html_e('Duplicate','booking-calendar'); ?></a></td>
 								<td><a href="<?php echo esc_url(add_query_arg(array( 'page' => 'wpdevart-themes', 'task' => 'edit', 'id' => intval($row->id) ), admin_url('admin.php'))); ?>"><?php esc_html_e('Edit','booking-calendar'); ?></a></td>
@@ -64,6 +65,7 @@ class wpdevart_bc_ViewThemes {
 							</tr>
 					<?php	}
 					?>
+					</tbody>
 				</table>
 				<input type="hidden" name="task" id="task" value="">
 				<input type="hidden" name="id" id="cur_id" value="">
@@ -294,6 +296,51 @@ class wpdevart_bc_ViewThemes {
 							'title' => __('Minimum item count','booking-calendar'),
 							'description' => __('Type the minimum item count that users can choose per one booking request.','booking-calendar'),
 							'type' => 'text',
+							'default' => ''
+						),
+						'count_item_view' => array(
+							'id'   => 'count_item_view',
+							'title' => __('Item count field','booking-calendar'),
+							'description' => __('How visitors choose the item count in the booking form. You can rename the field in "Default texts", for example to "People".','booking-calendar'),
+							'type' => 'select',
+							'valid_options' => array(
+								'list' => __('Drop down list','booking-calendar'),
+								'buttons' => __('+ and − buttons','booking-calendar')
+							),
+							'default' => 'list'
+						),
+						'people_price' => array(
+							'id'   => 'people_price',
+							'title' => __('Price by number of people','booking-calendar'),
+							'description' => __('A price list for the item count of the form, for example 1 person $5, 2 people $8, 3 people $10. The prices are for one day (night, hour). A day without a price counts as 0: then "Instead" and "Added" give the same sum.','booking-calendar'),
+							'type' => 'select',
+							'pro' => 'extended',
+							'valid_options' => array(
+								'off' => __('Off','booking-calendar'),
+								'replace' => __('Instead of the price of the day','booking-calendar'),
+								'add' => __('Added to the price of the day','booking-calendar')
+							),
+							'default' => 'off'
+						),
+						'people_price_for' => array(
+							'id'   => 'people_price_for',
+							'title' => __('The prices in the list are','booking-calendar'),
+							'description' => __('For example a line "2 people, $18": for all people together two people pay $18, for each person they pay $36.','booking-calendar'),
+							'type' => 'select',
+							'pro' => 'extended',
+							'valid_options' => array(
+								'group' => __('For all people together','booking-calendar'),
+								'person' => __('For each person','booking-calendar')
+							),
+							'default' => 'group'
+						),
+						'people_prices' => array(
+							'id'   => 'people_prices',
+							'title' => __('Price list','booking-calendar'),
+							'description' => __('A line is used from its number of people up to the next line. "Instead of the price of the day": below the first line the usual price is used, the price of the day multiplied by the item count. "Added to the price of the day": the price of the day is counted once, not for every person.','booking-calendar'),
+							'type' => 'pairs',
+							'columns' => array('count' => __('People, from','booking-calendar'), 'price' => __('Price','booking-calendar')),
+							'pro' => 'extended',
 							'default' => ''
 						),
 						'hide_count_available' => array(
@@ -529,6 +576,12 @@ class wpdevart_bc_ViewThemes {
 							'extra_div' => true,
 							'extra_div_end' => true,
 							'type' => 'textarea',
+							'default' => ''
+						),
+						'design_css_note' => array(
+							'id'   => 'design_css_note',
+							'title' => '',
+							'type' => 'design_css_note',
 							'default' => ''
 						),
 					),
@@ -1654,7 +1707,7 @@ class wpdevart_bc_ViewThemes {
 						'user_mail_info' => array(
 							'id'   => 'user_mail_info',
 							'title' => __('You can use these shortcodes in content of user templates','booking-calendar'),
-							'description' => '<span>[calendartitle]</span> - inserting title of calendar,<br><span>[totalprice]</span> - inserting total price,<br><span>[details]</span> - inserting details about the reservation,<br><span>[siteurl]</span> - inserting your site URL ,<br><span>[form]</span> - inserting form information,<br><span>[extras]</span> - inserting extras information, ',
+							'description' => '<span>[calendartitle]</span> - inserting title of calendar,<br><span>[totalprice]</span> - inserting total price,<br><span>[details]</span> - inserting details about the reservation,<br><span>[siteurl]</span> - inserting your site URL ,<br><span>[form]</span> - inserting form information,<br><span>[extras]</span> - inserting extras information,<br><span>[bookinglink]</span> - inserting the private link to the page of the booking (Extended),<br><span>[paid]</span>, <span>[rest]</span> - inserting what is paid and what is still to pay (Extended)',
 							'type' => 'info',
 							'default' => ''
 						),
@@ -1970,7 +2023,7 @@ class wpdevart_bc_ViewThemes {
 							'id'   => 'use_mo',
 							'title' => __('Use mo','booking-calendar'),
 							'description' => 'Use .mo file',
-							'enable' => array('for_available','for_booked','for_unavailable','for_check_in','for_check_out','for_night_count','for_date','for_no_hour','for_start_hour','for_end_hour','for_hour','for_item_count','for_termscond','for_reservation','for_select_days','for_price','for_total','for_submit_button','for_request_successfully_sent','for_request_successfully_received','for_error_single','for_error_multi','for_night','for_min','for_max','for_min_hour','for_max_hour','for_capcha','for_pay_in_cash','for_paypal','for_shipping_info','for_notify_admin_on_book','for_notify_admin_on_approved','for_notify_user_on_book','for_notify_user_on_approved','for_notify_user_canceled','for_notify_user_deleted'),
+							'enable' => array('for_available','for_booked','for_unavailable','for_check_in','for_check_out','for_night_count','for_date','for_no_hour','for_start_hour','for_end_hour','for_hour','for_item_count','for_termscond','for_reservation','for_select_days','for_price','for_total','for_submit_button','for_request_successfully_sent','for_request_successfully_received','for_error_single','for_error_multi','for_night','for_min','for_max','for_min_hour','for_max_hour','for_capcha','for_pay_in_cash','for_paypal','for_stripe','for_bank_transfer','for_shipping_info','for_notify_admin_on_book','for_notify_admin_on_approved','for_notify_user_on_book','for_notify_user_on_approved','for_notify_user_canceled','for_notify_user_deleted'),
 							'type' => 'checkbox_enable',
 							'enable_type' => 0,
 							'default' => ''
@@ -2064,7 +2117,7 @@ class wpdevart_bc_ViewThemes {
 							'title' => __('Text for terms & conditions','booking-calendar'),
 							'description' => '',
 							'type' => 'text',
-							'default' => 'I accept to agree to the Terms & Conditions.'
+							'default' => 'I agree to the Terms & Conditions.'
 						),
 						'for_reservation' => array(
 							'id'   => 'for_reservation',
@@ -2113,7 +2166,7 @@ class wpdevart_bc_ViewThemes {
 							'title' => __('Text for request successfully received','booking-calendar'),
 							'description' => '',
 							'type' => 'text',
-							'default' => 'Your request has been successfully received. We are waiting you!'
+							'default' => 'Your request has been successfully received. We are waiting for you!'
 						),
 						'for_error_single' => array(
 							'id'   => 'for_error_single',
@@ -2148,7 +2201,7 @@ class wpdevart_bc_ViewThemes {
 							'title' => __('Maximum booking days error message','booking-calendar'),
 							'description' =>__("You must select  less than [max] days",'booking-calendar'),
 							'type' => 'text',
-							'default' => 'You must select  lower than [max] days'
+							'default' => 'You can select up to [max] days'
 						),
 						'for_min_hour' => array(
 							'id'   => 'for_min_hour',
@@ -2162,7 +2215,7 @@ class wpdevart_bc_ViewThemes {
 							'title' => __('Maximum booking hours error message','booking-calendar'),
 							'description' =>__("You must select  less than [max] hours",'booking-calendar'),
 							'type' => 'text',
-							'default' => 'You must select  lower than [max] hours'
+							'default' => 'You can select up to [max] hours'
 						),
 						'for_capcha' => array(
 							'id'   => 'for_capcha',
@@ -2185,6 +2238,22 @@ class wpdevart_bc_ViewThemes {
 							'type' => 'text',
 							'default' => "Pay with PayPal"
 						),
+						'for_stripe' => array(
+							'id'   => 'for_stripe',
+							'title' => __("Text for pay by card (Stripe)",'booking-calendar'),
+							'description' => "",
+							'type' => 'text',
+							'pro' => 'extended',
+							'default' => "Pay by card"
+						),
+						'for_bank_transfer' => array(
+							'id'   => 'for_bank_transfer',
+							'title' => __("Text for bank transfer",'booking-calendar'),
+							'description' => "",
+							'type' => 'text',
+							'pro' => 'extended',
+							'default' => "Bank transfer"
+						),
 						'for_shipping_info' => array(
 							'id'   => 'for_shipping_info',
 							'title' => __("Text for same as billing info",'booking-calendar'),
@@ -2197,42 +2266,42 @@ class wpdevart_bc_ViewThemes {
 							'title' => __("To administrator after book request",'booking-calendar'),
 							'description' => "",
 							'type' => 'text',
-							'default' => "Email on book to administrator doesn't send"
+							'default' => "The booking email to the administrator could not be sent"
 						),
 						'for_notify_admin_on_approved' => array(
 							'id'   => 'for_notify_admin_on_approved',
 							'title' => __("To administrator after book request approved",'booking-calendar'),
 							'description' => "",
 							'type' => 'text',
-							'default' => "Email on approved to administrator doesn't send"
+							'default' => "The approval email to the administrator could not be sent"
 						),
 						'for_notify_user_on_book' => array(
 							'id'   => 'for_notify_user_on_book',
 							'title' => __("To user after book request",'booking-calendar'),
 							'description' => "",
 							'type' => 'text',
-							'default' => "Email on book to user doesn't send"
+							'default' => "The booking email to the user could not be sent"
 						),
 						'for_notify_user_on_approved' => array(
 							'id'   => 'for_notify_user_on_approved',
 							'title' => __("To user after book request approved",'booking-calendar'),
 							'description' => "",
 							'type' => 'text',
-							'default' => "Email on approved to user doesn't send"
+							'default' => "The approval email to the user could not be sent"
 						),
 						'for_notify_user_canceled' => array(
 							'id'   => 'for_notify_user_canceled',
 							'title' => __("To user after book request canceled",'booking-calendar'),
 							'description' => "",
 							'type' => 'text',
-							'default' => "Email on canceled to user doesn't send"
+							'default' => "The cancellation email to the user could not be sent"
 						),
 						'for_notify_user_deleted' => array(
 							'id'   => 'for_notify_user_deleted',
 							'title' => __("To user after book request deleted",'booking-calendar'),
 							'description' => "",
 							'type' => 'text',
-							'default' => "Email on delete to user doesn't send"
+							'default' => "The rejection email to the user could not be sent"
 						)
 					)
 				)
@@ -2242,6 +2311,14 @@ class wpdevart_bc_ViewThemes {
 				'pro' => 'extended',
 				'sections' => array(
 					'payments_general_settings' => array(
+						'payment_mode' => array(
+							'id'   => 'payment_mode',
+							'title' => __('Payment mode','booking-calendar'),
+							'description' => __('Sandbox: test payments of PayPal and Stripe, no real money. Live: real payments.','booking-calendar'),
+							'type' => 'select',
+							'valid_options' => array("live" => "Live", "sandbox" => "Sandbox"),
+							'default' => 'sandbox'
+						),
 						'show_booking_info' => array(
 							'id'   => 'show_booking_info',
 							'title' => __('Show booking details in payment form','booking-calendar'),
@@ -2303,31 +2380,102 @@ class wpdevart_bc_ViewThemes {
 							'default' => ''
 						),
 					),
+					'deposit' => array(
+						'deposit' => array(
+							'id'   => 'deposit',
+							'title' => __('Take a deposit','booking-calendar'),
+							'description' => __('The visitor pays only a part now, with PayPal Checkout or Stripe, and the rest later on the page of the booking. The old PayPal method always takes the whole price.','booking-calendar'),
+							'type' => 'select',
+							'valid_options' => array("off" => __('No','booking-calendar'), "percent" => __('Percent of the price','booking-calendar'), "fixed" => __('Fixed amount','booking-calendar')),
+							'default' => 'off'
+						),
+						'deposit_value' => array(
+							'id'   => 'deposit_value',
+							'title' => __('Deposit, percent or amount','booking-calendar'),
+							'description' => __('For example 30','booking-calendar'),
+							'type' => 'text',
+							'default' => ''
+						),
+						'deposit_full' => array(
+							'id'   => 'deposit_full',
+							'title' => __('The visitor can also pay the whole price at once','booking-calendar'),
+							'description' => '',
+							'type' => 'checkbox',
+							'default' => ''
+						),
+						'balance_days' => array(
+							'id'   => 'balance_days',
+							'zero' => true,
+							'title' => __('Ask for the rest by e-mail, days before the start','booking-calendar'),
+							'description' => __('For example 14: two weeks before the start the visitor gets an e-mail with a payment link. If a booking starts sooner than that, the whole price is paid at once. If it is empty, no e-mail is sent by itself; you can send it from the Reservations page.','booking-calendar'),
+							'type' => 'text',
+							'default' => ''
+						),
+						'balance_subject' => array(
+							'id'   => 'balance_subject',
+							'title' => __('Subject of this e-mail','booking-calendar'),
+							'description' => '',
+							'type' => 'text',
+							'default' => 'Please pay the rest for your booking [ID]'
+						),
+						'balance_text' => array(
+							'id'   => 'balance_text',
+							'title' => __('Text of this e-mail','booking-calendar'),
+							'description' => __('You can use [ID], [calendartitle], [totalprice], [paid] and [rest]. The payment link is added below the text.','booking-calendar'),
+							'type' => 'textarea',
+							'default' => 'Thank you for your deposit. Please pay the rest of [rest] for your booking [ID].'
+						),
+					),
 					'pay_in_cash' => array(
 						'pay_in_cash' => array(
 							'id'   => 'pay_in_cash',
 							'title' => __('Enable Pay in Cash','booking-calendar'),
 							'description' => '',
-							'type' => 'checkbox',
+							'enable' => array('pay_in_cash_text'),
+							'type' => 'checkbox_enable',
+							'default' => ''
+						),
+						'pay_in_cash_text' => array(
+							'id'   => 'pay_in_cash_text',
+							'title' => __('Text for the visitor after choosing cash','booking-calendar'),
+							'description' => __('For example: when and where to pay. You can use [ID], [totalprice], [deposit], [rest] and [calendartitle]. If it is empty, the visitor goes to the page of "Redirect after payment".','booking-calendar'),
+							'type' => 'textarea',
 							'default' => ''
 						),
 					),
-					/*'bank_transfer' => array(
+					'bank_transfer' => array(
 						'bank_transfer' => array(
 							'id'   => 'bank_transfer',
 							'title' => __('Enable Bank Transfer','booking-calendar'),
 							'description' => '',
-							'type' => 'checkbox',
+							'enable' => array('bank_transfer_text'),
+							'type' => 'checkbox_enable',
 							'default' => ''
 						),
-						
-					),*/
+						'bank_transfer_text' => array(
+							'id'   => 'bank_transfer_text',
+							'title' => __('Bank details for the visitor','booking-calendar'),
+							'description' => __('Your bank account and what to write as the reference. You can use [ID], [totalprice], [deposit], [rest] and [calendartitle].','booking-calendar'),
+							'type' => 'textarea',
+							'default' => ''
+						),
+					),
+					'payment_instructions' => array(
+						'offline_mail' => array(
+							'id'   => 'offline_mail',
+							'title' => __('Also send these texts to the visitor by e-mail','booking-calendar'),
+							'description' => __('For cash and bank transfer','booking-calendar'),
+							'type' => 'select',
+							'valid_options' => array("on" => __('Yes','booking-calendar'), "off" => __('No','booking-calendar')),
+							'default' => 'on'
+						),
+					),
 					'paypal' => array(
 						'paypal' => array(
 							'id'   => 'paypal',
 							'title' => __('Enable PayPal','booking-calendar'),
 							'description' => '',
-							'enable' => array('go_paypal','payment_mode','paypal_email','paypal_image'),
+							'enable' => array('go_paypal','paypal_new_info','paypal_email','paypal_image'),
 							'type' => 'checkbox_enable',
 							'default' => ''
 						),
@@ -2340,13 +2488,12 @@ class wpdevart_bc_ViewThemes {
 							'type' => 'checkbox',
 							'default' => ''
 						),
-						'payment_mode' => array(
-							'id'   => 'payment_mode',
-							'title' => __('Payment mode','booking-calendar'),
-							'description' => '',
-							'type' => 'select',
-							'valid_options' => array("live" => "Live", "sandbox" => "Sandbox"),
-							'default' => 'sandbox'
+						'paypal_new_info' => array(
+							'id'   => 'paypal_new_info',
+							'title' => __('PayPal Checkout','booking-calendar'),
+							'description' => __('Enter the PayPal keys in Global Settings to use PayPal Checkout. Without the keys, the old PayPal method with the e-mail address below is used; PayPal may stop it at any time after 1 January 2027.','booking-calendar'),
+							'type' => 'info',
+							'default' => ''
 						),
 						/*'transaction_type' => array(
 							'id'   => 'transaction_type',
@@ -2359,7 +2506,7 @@ class wpdevart_bc_ViewThemes {
 						'paypal_email' => array(
 							'id'   => 'paypal_email',
 							'title' => __('PayPal email','booking-calendar'),
-							'description' => '',
+							'description' => __('Only for the old PayPal method','booking-calendar'),
 							'type' => 'text',
 							'default' => ''
 						),
@@ -2368,6 +2515,7 @@ class wpdevart_bc_ViewThemes {
 							'title' => __('PayPal button image','booking-calendar'),
 							'description' => '',
 							'type' => 'upload',
+							'extra_div_end'=> true,
 							'default' => WPDEVART_URL.'css/images/paynow.png'
 						),
 						/*'paypal_username' => array(
@@ -2393,6 +2541,97 @@ class wpdevart_bc_ViewThemes {
 						),*/
 						
 					),
+					'stripe' => array(
+						'stripe' => array(
+							'id'   => 'stripe',
+							'title' => __('Enable Stripe','booking-calendar'),
+							'description' => __('Cards, Apple Pay, Google Pay and more. Enter the Stripe key in Global Settings first.','booking-calendar'),
+							'enable' => array('go_stripe'),
+							'type' => 'checkbox_enable',
+							'default' => ''
+						),
+						'go_stripe' => array(
+							'id'   => 'go_stripe',
+							'title' => __('Redirect to Stripe after submitting the Booking form','booking-calendar'),
+							'description' => '',
+							'type' => 'checkbox',
+							'default' => ''
+						),
+					),
+					'other_accounts' => array(
+						'own_accounts' => array(
+							'id'   => 'own_accounts',
+							'title' => __('Use other PayPal and Stripe accounts for this theme','booking-calendar'),
+							'description' => __('Turn it on if the calendars with this theme are paid to another account than the one in Global Settings. An empty key means: the key from Global Settings.','booking-calendar'),
+							'enable' => array('own_paypal_client_id','own_paypal_secret','own_stripe_secret_key'),
+							'type' => 'checkbox_enable',
+							'default' => ''
+						),
+						'own_paypal_client_id' => array(
+							'id'   => 'own_paypal_client_id',
+							'title' => __('PayPal Client ID','booking-calendar'),
+							'description' => __('For the payment mode selected above','booking-calendar'),
+							'type' => 'text',
+							'default' => ''
+						),
+						'own_paypal_secret' => array(
+							'id'   => 'own_paypal_secret',
+							'title' => __('PayPal Secret','booking-calendar'),
+							'description' => __('For the payment mode selected above','booking-calendar'),
+							'type' => 'secret',
+							'default' => ''
+						),
+						'own_stripe_secret_key' => array(
+							'id'   => 'own_stripe_secret_key',
+							'title' => __('Stripe secret key','booking-calendar'),
+							'description' => __('For the payment mode selected above','booking-calendar'),
+							'type' => 'secret',
+							'default' => ''
+						),
+					),
+					'page_of_the_booking' => array(
+						'guest_page' => array(
+							'id'   => 'guest_page',
+							'title' => __('Add a link to the page of the booking to the e-mails for the visitor','booking-calendar'),
+							'description' => __('On this private page the visitor sees the booking, pays and, if you allow it below, cancels it. No account is needed. Put the shortcode [wpdevart_my_bookings] on any page of your site: there visitors can ask for a link to all their bookings.','booking-calendar'),
+							'type' => 'checkbox',
+							'default' => ''
+						),
+					),
+					'cancellation_by_the_visitor' => array(
+						'guest_cancel' => array(
+							'id'   => 'guest_cancel',
+							'title' => __('Visitors can cancel their bookings','booking-calendar'),
+							'description' => __('On the page of the booking. The days are free again, and you get an e-mail.','booking-calendar'),
+							'enable' => array('cancel_until','cancel_rules','cancel_refund'),
+							'type' => 'checkbox_enable',
+							'default' => ''
+						),
+						'cancel_until' => array(
+							'id'   => 'cancel_until',
+							'zero' => true,
+							'title' => __('Until how many days before the start','booking-calendar'),
+							'description' => __('0: also on the day of the start','booking-calendar'),
+							'type' => 'text',
+							'default' => '1'
+						),
+						'cancel_rules' => array(
+							'id'   => 'cancel_rules',
+							'title' => __('Money back','booking-calendar'),
+							'description' => __('How much of the paid money the visitor gets back. For example 7 and 100, 1 and 50: all of it up to 7 days before the start, a half up to 1 day before. Without a line for the day, nothing is given back.','booking-calendar'),
+							'type' => 'pairs',
+							'columns' => array('days' => __('Days before','booking-calendar'), 'percent' => __('Percent','booking-calendar')),
+							'default' => ''
+						),
+						'cancel_refund' => array(
+							'id'   => 'cancel_refund',
+							'title' => __('Give the money back','booking-calendar'),
+							'description' => __('By itself: only money paid with PayPal Checkout or Stripe. For cash, bank transfer and the old PayPal method you get an e-mail with the amount.','booking-calendar'),
+							'type' => 'select',
+							'valid_options' => array("auto" => __('By itself','booking-calendar'), "manual" => __('I do it myself','booking-calendar')),
+							'default' => 'auto'
+						),
+					),
 				)
 			)	
 		);
@@ -2403,6 +2642,8 @@ class wpdevart_bc_ViewThemes {
 			}
 			$value = json_decode( $setting_rows->value, true );
 		}
+		$design = array('title' => __('Design','booking-calendar'), 'with_design' => array('colors', 'stay_picker'), 'sections' => wpdevart_bc_Designs::fields(isset($value) && is_array($value) ? $value : array()));
+		$wpdevart_themes = array_slice($wpdevart_themes, 0, 1, true) + array('design' => $design) + $wpdevart_themes;
 		?>
 		<div id="wpdevart_themes" class="wpdevart-item-container wpdevart-main-item-container">
 			<div class="div-for-clear">
@@ -2441,9 +2682,12 @@ class wpdevart_bc_ViewThemes {
 					<div id="wpdevart-tabs-item-container" class="div-for-clear">
 						<?php foreach( $wpdevart_themes as $key=>$wpdevart_setting ) { ?>
 							<div id="wpdevart_theme-tab-<?php echo esc_attr($key); ?>_container" class="wpdevart_container wpdevart-item-section <?php echo ($key == "general")? "show" : ""; ?>"> 
+							<?php if($key == "styles_and_colors") { ?>
+								<p class="wpdevart-design-note wpdevart-with-design"><?php esc_html_e('This theme uses a ready-made design (tab "Design"), so your visitors do not see the colors and fonts below. Only "Container maximum width" is used. To use them all, choose the design "Classic".','booking-calendar'); ?></p>
+							<?php } ?>
 							<?php foreach( $wpdevart_setting['sections'] as $value_key=>$value_setting ) { ?>
-								<div class="wpdevart-item-section-cont">
-									<h3><?php echo esc_html(str_replace("_"," ",$value_key)); ?></h3>
+								<div class="wpdevart-item-section-cont<?php echo (isset($wpdevart_setting['with_design']) && in_array($value_key, $wpdevart_setting['with_design'], true))? " wpdevart-with-design" : ""; ?>">
+									<h3><?php echo esc_html($value_key == 'paypal' ? 'PayPal' : str_replace("_"," ",$value_key)); ?></h3>
 									<div>
 										<?php
 										foreach( $value_setting as $key => $wpdevart_setting_value ) {

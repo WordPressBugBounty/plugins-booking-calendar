@@ -34,8 +34,8 @@ class wpdevart_bc_ViewExtras {
 			<form action="admin.php?page=wpdevart-extras" method="post" id="extras_form">
 			<?php wpdevart_bc_Library::items_nav($items_nav['limit'],$items_nav['total'],'extras_form'); ?>
 				<table class="wp-list-table widefat fixed pages wpdevart-table"> 
-					<tr>
-						<thead>
+					<thead>
+						<tr>
 							<th class="check-column"><input type="checkbox" name="check_all" onclick="check_all_checkboxes(this,'check_for_action');"></th>
 							<th class="small-column"><?php esc_html_e('ID','booking-calendar'); ?></th>
 							<th><?php esc_html_e('Title','booking-calendar'); ?></th>
@@ -45,25 +45,27 @@ class wpdevart_bc_ViewExtras {
 							<th class="action-column action-column-duplicate"><?php esc_html_e('Duplicate','booking-calendar'); ?></th>
 							<th class="action-column"><?php esc_html_e('Edit','booking-calendar'); ?></th>
 							<th class="action-column"><?php esc_html_e('Delete','booking-calendar'); ?></th>
-						</thead>
-					<tr>
+						</tr>
+					</thead>
+					<tbody>
 					<?php
 						foreach ( $rows as $row ) { ?>
 							<tr>
 								<td><input type="checkbox" name="check_for_action[]" class="check_for_action" value="<?php echo esc_attr($row->id); ?>"></td>
 								<td><?php echo esc_html($row->id); ?></td>
-								<td><a href="<?php echo esc_url(add_query_arg(array( 'page' => 'wpdevart-extras', 'task' => 'edit', 'id' => esc_attr($row->id) ), admin_url('admin.php'))); ?>"><?php echo esc_html($row->title); ?></a></td>
+								<td class="column-title"><a href="<?php echo esc_url(add_query_arg(array( 'page' => 'wpdevart-extras', 'task' => 'edit', 'id' => esc_attr($row->id) ), admin_url('admin.php'))); ?>"><?php echo esc_html($row->title); ?></a></td>
 								<?php if($role == "administrator"){
                                      $user = $row->user_id;
 									 $user_info = get_userdata( $user ); ?>
-									<td><a href="<?php echo esc_url(get_edit_user_link( $user )); ?>"><?php echo ($user_info)? esc_html($user_info->user_login) : ""; ?></a></td>
+									<td class="column-user"><a href="<?php echo esc_url(get_edit_user_link( $user )); ?>"><?php echo ($user_info)? esc_html($user_info->user_login) : ""; ?></a></td>
 								<?php } ?>	
 								<td><a href="<?php echo esc_url(add_query_arg(array( 'page' => 'wpdevart-extras', 'task' => 'duplicate', 'id' => esc_attr($row->id),'_wpdevart_bc_nonce' => wp_create_nonce( 'duplicate_item' ) ), admin_url('admin.php'))); ?>"><?php esc_html_e('Duplicate','booking-calendar'); ?></a></td>
 								<td><a href="<?php echo esc_url(add_query_arg(array( 'page' => 'wpdevart-extras', 'task' => 'edit', 'id' => esc_attr($row->id) ), admin_url('admin.php'))); ?>"><?php esc_html_e('Edit','booking-calendar'); ?></a></td>
 								<td><a href="" onclick="wpdevart_set_value('task','delete'); wpdevart_set_value('cur_id','<?php echo esc_attr($row->id); ?>'); wpdevart_form_submit(event, 'extras_form')" ><?php esc_html_e('Delete','booking-calendar'); ?></a></td>
-							<tr>
+							</tr>
 					<?php	}
 					?>
+					</tbody>
 				</table>
 				<input type="hidden" name="task" id="task" value="">
 				<input type="hidden" name="id" id="cur_id" value="">
@@ -158,8 +160,10 @@ class wpdevart_bc_ViewExtras {
 			}
 			$value = json_decode( $extra_rows->data, true );
 			$wpdevart_extras = $value;
-			$last_element = end($wpdevart_extras);
-			$max_id = str_replace('extra_field', '', $last_element['name']);
+			if(!is_array($wpdevart_extras)){
+				$wpdevart_extras = array();
+			}
+			$max_id = wpdevart_bc_Library::max_field_number($wpdevart_extras, 'extra_field');
 		} 
 		else {
 			$max_id = 2;

@@ -125,6 +125,22 @@ color:#FD7C93;
     padding: 5px;
     width: 220px;
 }
+/* The arrow of the browser or of the site theme is lost with the white background, so the select has its own arrow. */
+.wpdevart-booking-form .wpdevart-fild-item-container select:not([multiple]){
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='none' stroke='%23777' stroke-width='1.6' d='M2 4l4 4 4-4'/%3E%3C/svg%3E") !important;
+    background-repeat: no-repeat !important;
+    background-position: right 9px center !important;
+    background-size: 12px !important;
+    padding-right: 28px;
+}
+.rtl .wpdevart-booking-form .wpdevart-fild-item-container select:not([multiple]){
+    background-position: left 9px center !important;
+    padding-right: 5px;
+    padding-left: 28px;
+}
 
 .wpdevart-booking-form .wpdevart-fild-item-container textarea{
     width: 220px;
@@ -159,9 +175,6 @@ color:#FD7C93;
     -moz-box-sizing: border-box;
     text-align: center;
 }
-.wpdevart-booking-form .wpdevart-fild-item-container input[type="checkbox"]:checked{
-}
-
 .wpdevart-fild-item-container input[type="checkbox"]:active,
 .wpdevart-fild-item-container input[type="checkbox"]:checked:active {
 	box-shadow: 0 1px 2px rgba(0,0,0,0.05), inset 0px 1px 3px rgba(0,0,0,0.1);
@@ -181,7 +194,7 @@ color:#FD7C93;
 .regular-checkbox:checked {
 	background-color: #e9ecee;
 	border: 1px solid #adb8c0;
-	box-shadow: 0 1px 2px rgba(0,0,0,0.05), inset 0px -15px 10px -12px rgba(0,0,0,0.05), inset 15px 10px -12px rgba(255,255,255,0.1);
+	box-shadow: 0 1px 2px rgba(0,0,0,0.05), inset 0px -15px 10px -12px rgba(0,0,0,0.05);
 	color: #99a1a7;
 }
 .wpdevart-extra-info.wpdevart-extra-0{
@@ -191,4 +204,150 @@ color:#FD7C93;
 }
 .wpdevart-booking-form-container.hide_form{
 	display: none;
+}
+@media screen and (max-width: 500px) {
+	/* 16px: a smaller font makes the phone zoom in on every field */
+	.wpdevart-booking-form .wpdevart-fild-item-container input[type="text"],
+	.wpdevart-booking-form .wpdevart-fild-item-container select,
+	.wpdevart-booking-form .wpdevart-fild-item-container textarea{
+		width: 100%;
+		font-size: 16px;
+	}
+	.wpdevart-booking-form .wpdevart-fild-item-container input[type="file"]{
+		max-width: 100%;
+	}
+}
+/* extras as checkboxes */
+.wpdevart-booking-form .wpdevart-fild-item-container label.wpdevart-extra-check{
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	margin: 0 0 6px;
+	cursor: pointer;
+}
+.wpdevart-booking-form .wpdevart-fild-item-container label.wpdevart-extra-check input[type="checkbox"]{
+	flex: 0 0 auto;
+	margin: 0;
+}
+.wpdevart-booking-form .wpdevart-extra-checks label:empty{
+	display: none;
+}
+.reserv_info_row.wpdevart-extra-info.wpdevart_none{
+	display: none;
+}
+/* + and - buttons: the list stays in the form, the buttons choose its options */
+.wpdevart-booking-form .wpdevart-fild-item-container select.wpdevart-stepper-list{
+	position: absolute;
+	width: 1px !important;
+	height: 1px !important;
+	min-height: 0 !important;
+	padding: 0 !important;
+	border: 0 !important;
+	opacity: 0;
+	pointer-events: none;
+}
+.wpdevart-stepper{
+	display: inline-flex;
+	align-items: stretch;
+	min-width: 132px;
+	max-width: 100%;
+	border: 1px solid #CECECE;
+	border-radius: 3px;
+	overflow: hidden;
+	background: #fff;
+	color: #848484;
+	font-style: normal;
+	box-sizing: border-box;
+}
+.wpdevart-stepper .wpdevart-step{
+	flex: 0 0 38px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 34px;
+	padding-bottom: 3px;
+	box-sizing: border-box;
+	font-size: 20px !important;
+	line-height: 1;
+	font-style: normal !important;
+	cursor: pointer;
+	user-select: none;
+	-webkit-user-select: none;
+	touch-action: manipulation;
+}
+.wpdevart-stepper .wpdevart-step:hover{
+	background: rgba(0,0,0,0.05);
+}
+.wpdevart-stepper .wpdevart-step:focus-visible{
+	outline: 2px solid currentColor;
+	outline-offset: -2px;
+}
+.wpdevart-stepper .wpdevart-step[aria-disabled="true"]{
+	opacity: .35;
+	cursor: default;
+	background: none;
+}
+.wpdevart-stepper .wpdevart-step-value{
+	flex: 1 1 auto;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 40px;
+	padding: 4px 8px;
+	border: solid #CECECE;
+	border-width: 0 1px;
+	text-align: center;
+	font-style: normal;
+	box-sizing: border-box;
+}
+@media screen and (max-width: 500px) {
+	.wpdevart-stepper{
+		display: flex;
+	}
+	.wpdevart-stepper .wpdevart-step{
+		flex-basis: 44px;
+		min-height: 44px;
+	}
+}
+
+/* deposit or whole price, above the payment buttons */
+.wpdevart-pay-part{
+	margin: 0 0 14px;
+	font-size: 15px;
+	line-height: 1.5;
+}
+.wpdevart-pay-part p{
+	margin: 0;
+}
+.wpdevart-pay-part label{
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	margin: 0 0 8px;
+	cursor: pointer;
+}
+.wpdevart-pay-part input[type="radio"]{
+	flex: none;
+	width: 18px;
+	height: 18px;
+	margin: 2px 0 0;
+}
+/* shortcode [wpdevart_my_bookings] */
+form.wpdevart-my-bookings{
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+form.wpdevart-my-bookings label{
+	flex: 1 0 100%;
+}
+form.wpdevart-my-bookings input{
+	flex: 1 1 220px;
+	max-width: 360px;
+	min-height: 44px;
+	box-sizing: border-box;
+}
+form.wpdevart-my-bookings button{
+	min-height: 44px;
 }

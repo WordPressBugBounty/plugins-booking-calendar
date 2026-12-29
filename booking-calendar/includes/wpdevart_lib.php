@@ -36,8 +36,11 @@ class wpdevart_bc_Library {
 	/* True if the current user may open or change the item $id of the plugin table $table (wpdevart_calendars, wpdevart_forms, wpdevart_extras, wpdevart_themes). */
 	public static function can_edit_item( $table, $id, $page ) {
 		$id = (int) $id;
-		if ( $id <= 0 || ! self::is_restricted_user( $page ) ) {
+		if ( 0 === $id || ! self::is_restricted_user( $page ) ) {
 			return true;
+		}
+		if ( $id < 0 ) {
+			return false; /* no item has such a number, but another part of the code could read it without the sign */
 		}
 		global $wpdb;
 		switch ( $table ) {
@@ -73,6 +76,42 @@ class wpdevart_bc_Library {
 		return true;
 	}
 
+	private static $locks = array();
+
+	/*
+	 * One request at a time works on the same thing (for example on the places of a calendar): takes the lock $name or gives it back.
+	 * Returns false if another request still has it after $wait seconds, null if this database has no locks.
+	 */
+	public static function lock( $name, $take, $wait = 10 ) {
+		global $wpdb;
+		$name = 'wpdevart_' . md5( $wpdb->prefix . DB_NAME . $name );
+		if ( ! $take ) {
+			if ( isset( self::$locks[ $name ] ) && --self::$locks[ $name ] < 1 ) {
+				unset( self::$locks[ $name ] );
+				$wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $name ) );
+			}
+			return true;
+		}
+		if ( isset( self::$locks[ $name ] ) ) {
+			self::$locks[ $name ]++;
+			return true;
+		}
+		if ( self::$locks ) {
+			/* an old database has one lock at a time: the second one would open the first */
+			$version = (string) $wpdb->get_var( 'SELECT VERSION()' );
+			if ( version_compare( $version, stripos( $version, 'mariadb' ) !== false ? '10.0.2' : '5.7.5', '<' ) ) {
+				return null;
+			}
+		}
+		$got = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, %d)', $name, $wait ) );
+		if ( '1' === (string) $got ) {
+			self::$locks[ $name ] = 1;
+			return true;
+		}
+		/* "0": another request has it. Everything else is no answer of MySQL, for example of the SQLite plugin for WordPress. */
+		return '0' === (string) $got ? false : null;
+	}
+
 	/* Ids of the calendars of the current user. */
 	public static function own_calendar_ids() {
 		global $wpdb;
@@ -82,12 +121,20 @@ class wpdevart_bc_Library {
 	/* True if the current user may open or change the reservation $res_id (a reservation belongs to the owner of its calendar). */
 	public static function can_edit_reservation( $res_id ) {
 		$res_id = (int) $res_id;
-		if ( $res_id <= 0 || ! self::is_restricted_user( 'calendar_page' ) ) {
+		if ( 0 === $res_id || ! self::is_restricted_user( 'calendar_page' ) ) {
 			return true;
+		}
+		if ( $res_id < 0 ) {
+			return false;
 		}
 		global $wpdb;
 		$calendar_id = $wpdb->get_var( $wpdb->prepare( 'SELECT calendar_id FROM ' . $wpdb->prefix . 'wpdevart_reservations WHERE id=%d', $res_id ) );
-		return null === $calendar_id || self::can_edit_item( 'wpdevart_calendars', (int) $calendar_id, 'calendar_page' );
+		return null === $calendar_id || self::can_edit_reservations_of( (int) $calendar_id );
+	}
+
+	/* True if the current user may work with the reservations of a calendar. If the calendar was deleted, they belong to nobody: only users who may work with all calendars open them. */
+	public static function can_edit_reservations_of( $calendar_id ) {
+		return ! self::is_restricted_user( 'calendar_page' ) || in_array( (int) $calendar_id, self::own_calendar_ids(), true );
 	}
 
 	/* SQL condition that limits reservations to the calendars of the current user, '' if the user is not restricted. Only contains integer ids. */
@@ -104,13 +151,18 @@ class wpdevart_bc_Library {
 	}
 
 	public static function get_capability( $page ) {
-		$capability = 'publish_pages';
+		/* Global Settings and the E-mail log are for administrators, until another role is chosen on the page User Permissions */
+		$capability = $page === 'global_settings_page' ? 'manage_options' : 'publish_pages';
 		if ( get_option( 'wpdevart_permissions' ) !== false ) {
 			$permissions = get_option( 'wpdevart_permissions' );
-			$permissions = json_decode($permissions,true);
-			if (is_array($permissions) && isset($permissions['form_page'])) {
+			$permissions = json_decode((string) $permissions,true);
+			if (is_array($permissions) && !empty($permissions[$page])) {
 				$capability = $permissions[$page];
 			}
+		}
+		/* a page can be given to a role of the site (for example a shop manager): administrators still open it */
+		if (!in_array($capability, array('manage_options', 'publish_pages', 'publish_posts', 'edit_posts', 'read'), true) && current_user_can('manage_options')) {
+			$capability = 'manage_options';
 		}
 		return $capability;
 	}
@@ -123,10 +175,10 @@ class wpdevart_bc_Library {
 						<h3><?php  echo esc_html($args['title']); ?></h3>
 						<p><?php  echo esc_html($args['desc']); ?></p>
 					</div>
-					<a target="blank" href="<?php echo esc_url(WPDEVART_PLUGIN_URL); ?>" class="wpdevart_upgrade">Upgrade</a>
+					<a target="_blank" rel="noopener" href="<?php echo esc_url(WPDEVART_PLUGIN_URL); ?>" class="wpdevart_upgrade">Upgrade</a>
 				</div>
 			<?php } ?>
-			<a target="blank" href="<?php echo esc_url(wpdevart_booking_support_url); ?>" class="wpdevart_support">Have any Questions? Get quick support!</a>
+			<a target="_blank" rel="noopener" href="<?php echo esc_url(wpdevart_booking_support_url); ?>" class="wpdevart_support">Have any Questions? Get quick support!</a>
 		</div>
 	<?php
 	}
@@ -199,7 +251,7 @@ class wpdevart_bc_Library {
 	public static function page_access($page){
 		if ( get_option( 'wpdevart_permissions' ) !== false ) {
 			$permissions = get_option( 'wpdevart_permissions' );
-			$permissions = json_decode($permissions,true);
+			$permissions = json_decode((string) $permissions,true);
 		}	
 		if(isset($permissions[$page . '_accs']) && $permissions[$page . '_accs'] == 'on') {
 			return true;
@@ -344,7 +396,7 @@ class wpdevart_bc_Library {
 									$saved_parametrs[sanitize_key($post_mein_key)][sanitize_key($post_items_key)][sanitize_key($key)]=sanitize_text_field(stripslashes($value));
 								} else{
 									foreach($value as $k=>$v){
-									$saved_parametrs[sanitize_key($post_mein_key)][sanitize_key($post_items_key)][sanitize_key($key)][$k]=sanitize_text_field(stripslashes($v));
+									$saved_parametrs[sanitize_key($post_mein_key)][sanitize_key($post_items_key)][sanitize_key($key)][sanitize_key($k)]=is_scalar($v) ? sanitize_text_field(stripslashes((string) $v)) : '';
 									}
 								}
 							}							
@@ -487,14 +539,14 @@ class wpdevart_bc_Library {
 					<select id="<?php echo esc_attr($args['id']); ?>" name="<?php echo esc_attr($args['id']); ?>" <?php echo (isset($args['onchange'])? 'onchange="'.esc_attr($args['onchange']).'"' : '' ); ?> <?php echo self::is_pro($args) ? "class='pro-field'" : ""; ?>>
 					<?php
 					foreach ($args['valid_options'] as $valid_option) { ?>
-						<option value='<?php echo esc_attr($valid_option['code']); ?>' <?php echo selected($value,$valid_option['code']); ?>><?php echo esc_html($valid_option['name']. ' - ' .$valid_option['simbol']); ?></option>
+						<option value='<?php echo esc_attr($valid_option['code']); ?>' <?php selected($value,$valid_option['code']); ?>><?php echo esc_html($valid_option['name']. ' - ' .$valid_option['simbol']); ?></option>
 					<?php  } ?>
 					</select>
 				<?php } else { ?>
 					<select id="<?php echo esc_attr($args['id']); ?>" name="<?php echo esc_attr($args['id']); ?>" <?php echo (isset($args['onchange'])? 'onchange="'.esc_attr($args['onchange']).'"' : '' ); ?> <?php echo self::is_pro($args) ? "class='pro-field'" : ""; ?>>
 					<?php
 					foreach ($args['valid_options'] as $key => $valid_option) { ?>
-						<option value='<?php echo esc_attr($key); ?>' <?php echo selected($value,$key); ?>><?php echo esc_html($valid_option); ?></option>
+						<option value='<?php echo esc_attr($key); ?>' <?php selected($value,$key); ?>><?php echo esc_html($valid_option); ?></option>
 					<?php  } ?>
 					</select>	
 				<?php } ?>
@@ -524,10 +576,10 @@ class wpdevart_bc_Library {
 				<?php
 				if (isset($args['valid_options']) && $args['valid_options']!='') {
 					foreach ($args['valid_options'] as $key => $valid_option) { ?>
-						<input type='checkbox' id='checkbox_<?php echo esc_attr($key); ?>' value='<?php echo esc_attr($key); ?>' name='<?php echo esc_attr($args['id'].'[]'); ?>' <?php echo checked(in_array($key,$value)); ?> class='multi-checkbox  <?php echo self::is_pro($args) ? "pro-field" : ""; ?>'><label for='checkbox_<?php echo esc_attr($key); ?>'><?php echo esc_html($valid_option); ?></label>
+						<input type='checkbox' id='checkbox_<?php echo esc_attr($key); ?>' value='<?php echo esc_attr($key); ?>' name='<?php echo esc_attr($args['id'].'[]'); ?>' <?php checked(in_array($key,(array) $value)); ?> class='multi-checkbox  <?php echo self::is_pro($args) ? "pro-field" : ""; ?>'><label for='checkbox_<?php echo esc_attr($key); ?>'><?php echo esc_html($valid_option); ?></label>
 					<?php }  
 				 } else {  ?>
-					<input type='checkbox' id='<?php echo esc_attr($args['id']); ?>' name='<?php echo esc_attr($args['id']); ?>' <?php echo checked($value,'on'); ?> <?php echo self::is_pro($args) ? "class='pro-field'" : ""; ?>>
+					<input type='checkbox' id='<?php echo esc_attr($args['id']); ?>' name='<?php echo esc_attr($args['id']); ?>' <?php checked($value,'on'); ?> <?php echo self::is_pro($args) ? "class='pro-field'" : ""; ?>>
 					<label for='<?php echo esc_attr($args['id']); ?>' class="label_switch"></label>
 				<?php } ?>
 			  </div>
@@ -562,9 +614,6 @@ class wpdevart_bc_Library {
 
 
     public static function wpdevart_callback_text($args,$value) {
-			
-		if(!is_array($value))
-			$value=esc_html($value);
 	  ?>
 	  <div class="wpdevart-item-container div-for-clear">
 	      <div class="wpdevart-fild-item-container">
@@ -576,13 +625,58 @@ class wpdevart_bc_Library {
 				 <?php } ?>
 			  </div>
 			  <div class="wpdevart-item-elem-container element-radio div-for-clear" id="wpdevart_wrap_<?php echo esc_attr($args['id']); ?>">
-				<input type="text" id="<?php echo esc_attr($args['id']); ?>" name="<?php echo esc_attr($args['id']); ?>" value="<?php if(!is_array($value) && $value != "0") echo esc_attr(htmlspecialchars(stripslashes($value))); ?>" <?php echo ((isset($args['readonly']) && $args['readonly']==true))? "readonly" : ""; ?> <?php echo (isset($args['width']) && $args['width'])? 'style="width:'.esc_attr($args['width']).'px"': ""; ?> <?php echo self::is_pro($args) ? "class='pro-field' readonly" : ""; ?>>
+				<input type="text" id="<?php echo esc_attr($args['id']); ?>" name="<?php echo esc_attr($args['id']); ?>" value="<?php if(!is_array($value) && ($value || $value === '0' || !empty($args['zero']))) echo esc_attr(stripslashes((string) $value)); ?>" <?php echo ((isset($args['readonly']) && $args['readonly']==true))? "readonly" : ""; ?> <?php echo (isset($args['width']) && $args['width'])? 'style="width:'.esc_attr($args['width']).'px"': ""; ?> <?php echo self::is_pro($args) ? "class='pro-field' readonly" : ""; ?>>
 			  </div>
 		  </div>
 	  </div>
 	  <?php
 	}
 
+
+	/*
+	 * A secret key. The saved key never leaves the server: the field shows only its last characters, and an empty field
+	 * keeps the saved key (see keep_secrets()).
+	 */
+	public static function wpdevart_callback_secret($args,$value) {
+	  $saved = is_string($value) ? trim($value) : ''; ?>
+	  <div class="wpdevart-item-container div-for-clear">
+	      <div class="wpdevart-fild-item-container">
+			  <div class="section-title" id="label_<?php echo esc_attr($args['id']); ?>" >
+				 <span class="wpdevart-title"><?php echo esc_html($args['title']); ?></span>
+				 <?php  echo wp_kses_post(self::print_field_pro_message($args)); ?>
+				 <?php if(isset($args['description']) && $args['description'] != "") { ?>
+					<span class="wpdevart-info-container">?<span class="wpdevart-info"><?php echo wp_kses_post($args['description']); ?></span></span>
+				 <?php } ?>
+			  </div>
+			  <div class="wpdevart-item-elem-container element-radio div-for-clear" id="wpdevart_wrap_<?php echo esc_attr($args['id']); ?>">
+				<input type="password" autocomplete="new-password" id="<?php echo esc_attr($args['id']); ?>" name="<?php echo esc_attr($args['id']); ?>" value="" placeholder="<?php echo esc_attr($saved != '' ? '••••••••' . (strlen($saved) > 12 ? substr($saved, -4) : '') : ''); ?>" <?php echo self::is_pro($args) ? "class='pro-field' readonly" : ""; ?>>
+				<?php if($saved != '' && !self::is_pro($args)) { ?>
+					<label class="wpdevart-remove-key"><input type="checkbox" name="<?php echo esc_attr($args['id']); ?>_remove" value="1"> <?php esc_html_e('Delete the saved key','booking-calendar'); ?></label>
+				<?php } ?>
+			  </div>
+		  </div>
+	  </div>
+	  <?php
+	}
+
+	/* The settings with secret keys. */
+	private static $secrets = array('paypal_secret', 'paypal_sandbox_secret', 'stripe_secret_key', 'stripe_test_secret_key', 'own_paypal_secret', 'own_stripe_secret_key');
+
+	/* An empty field of a secret key keeps the key saved before; the check box next to it deletes the key. */
+	public static function keep_secrets($new, $old) {
+		foreach(self::$secrets as $key) {
+			if(!empty($new[$key . '_remove'])) {
+				$new[$key] = '';
+			} elseif((!isset($new[$key]) || trim($new[$key]) === '') && !empty($old[$key])) {
+				$new[$key] = $old[$key];
+			}
+			unset($new[$key . '_remove']);
+			if(isset($new[$key])) {
+				$new[$key] = trim($new[$key]);
+			}
+		}
+		return $new;
+	}
 
     public static function wpdevart_callback_textarea($args,$value) {
 	  ?>
@@ -668,7 +762,7 @@ class wpdevart_bc_Library {
 			<?php
 			if (isset($args['valid_options']) && $args['valid_options']!='') {
 				foreach ($args['valid_options'] as $key => $valid_option) { ?>
-					<input type='radio' id='radio_<?php echo esc_attr($key); ?>' value='<?php echo esc_attr($key); ?>' name='<?php echo esc_attr($args['id']); ?>' <?php echo checked($value,$key); ?> <?php echo self::is_pro($args) ? "class='pro-field'" : ""; ?>><label for='radio_<?php echo esc_attr($key); ?>'><?php echo esc_html($valid_option); ?></label>
+					<input type='radio' id='radio_<?php echo esc_attr($key); ?>' value='<?php echo esc_attr($key); ?>' name='<?php echo esc_attr($args['id']); ?>' <?php checked($value,$key); ?> <?php echo self::is_pro($args) ? "class='pro-field'" : ""; ?>><label for='radio_<?php echo esc_attr($key); ?>'><?php echo esc_html($valid_option); ?></label>
 				<?php }  
 			}
 			?>
@@ -705,6 +799,22 @@ class wpdevart_bc_Library {
 		  });
 		  </script>
 	  <?php
+	}
+
+	public static function wpdevart_callback_design($args,$value) {
+		wpdevart_bc_Designs::gallery($args,$value);
+	}
+
+	public static function wpdevart_callback_design_css($args,$value) {
+		wpdevart_bc_Designs::css_field($args,$value);
+	}
+
+	public static function wpdevart_callback_design_css_note($args,$value) {
+		wpdevart_bc_Designs::css_note();
+	}
+
+	public static function wpdevart_callback_site_colors($args,$value) {
+		wpdevart_bc_Designs::site_fields($args,$value);
 	}
 
     public static function wpdevart_callback_hidden($args,$value) {
@@ -761,6 +871,40 @@ class wpdevart_bc_Library {
 	}
 	
 	
+	/* The lines of the price by number of people: number of people and price. */
+	/* A list of lines with two numbers, for example "people, from" and "price". $args['columns']: name => label. */
+	public static function wpdevart_callback_pairs($args,$value) {
+		$names = array_keys($args['columns']);
+		$lines = (isset($value[$names[0]]) && is_array($value[$names[0]]) && count($value[$names[0]])) ? $value[$names[0]] : array('', '');
+		$class = 'short_input'.(self::is_pro($args) ? ' pro-field' : ''); ?>
+	  <div class="wpdevart-item-container div-for-clear">
+	    <div class="wpdevart-fild-item-container">
+	      <div class="section-title">
+		     <span class="wpdevart-title"><?php echo esc_html($args['title']); ?></span>
+			 <?php  echo wp_kses_post(self::print_field_pro_message($args)); ?>
+			 <span class="wpdevart-info-container">?<span class="wpdevart-info"><?php echo wp_kses_post($args['description']); ?></span></span>
+		  </div>
+		  <div class="wpdevart-item-elem-container" id="wpdevart_wrap_<?php echo esc_attr($args['id']); ?>">
+			<div class="wpdevart-pair-head" aria-hidden="true">
+				<?php foreach($args['columns'] as $label) { ?>
+					<span><?php echo esc_html($label); ?></span>
+				<?php } ?>
+			</div>
+			<?php foreach(array_keys($lines) as $i) { ?>
+				<div class="wpdevart-pair-line">
+					<?php foreach($args['columns'] as $name => $label) { ?>
+						<input type="text" class="<?php echo esc_attr($class); ?>" name="<?php echo esc_attr($args['id'].'['.$name.'][]'); ?>" value="<?php echo esc_attr(isset($value[$name][$i]) ? $value[$name][$i] : ''); ?>" aria-label="<?php echo esc_attr($label); ?>"<?php echo self::is_pro($args) ? ' readonly' : ''; ?>>
+					<?php } ?>
+					<span class="wpdevart-pair-delete<?php echo self::is_pro($args) ? ' pro-field' : ''; ?>" role="button" tabindex="0" aria-label="<?php esc_attr_e('Delete','booking-calendar'); ?>"><i class="fa fa-close"></i></span>
+				</div>
+			<?php } ?>
+			<span class="add_hour wpdevart-pair-add<?php echo self::is_pro($args) ? ' pro-field' : ''; ?>" role="button" tabindex="0"><?php esc_html_e('Add line','booking-calendar'); ?></span>
+		  </div>
+		</div>
+	  </div>
+	  <?php
+	}
+
     public static function wpdevart_callback_hours_element($args,$value) {
 	  ?>
 	  <div class="wpdevart-item-container div-for-clear">
@@ -779,13 +923,13 @@ class wpdevart_bc_Library {
 			if (isset($value['hour_value']) && count($value['hour_value'])) {
 				for($i=0; $i<count($value['hour_value']); $i++) { ?>
 				    <div class="hour_element div-for-clear">
-						<input type='text' class='hour_value short_input' value='<?php echo isset($value['hour_value'][$i]) ? esc_html($value['hour_value'][$i]) : ""; ?>' name='<?php echo esc_attr($args['id']); ?>[hour_value][]' placeholder="<?php esc_attr_e("Hour","booking-calendar"); ?>">
+						<input type='text' class='hour_value short_input' value='<?php echo isset($value['hour_value'][$i]) ? esc_attr(self::hour_name($value['hour_value'][$i])) : ""; ?>' name='<?php echo esc_attr($args['id']); ?>[hour_value][]' placeholder="<?php esc_attr_e("Hour","booking-calendar"); ?>">
 						<input type='text' class='hour_price short_input' value='<?php echo isset($value['hour_price'][$i]) ? esc_html($value['hour_price'][$i]) : ""; ?>' name='<?php echo esc_attr($args['id']); ?>[hour_price][]' placeholder="<?php esc_attr_e("Price","booking-calendar"); ?>">
 						<input type='text' class='hours_marked_price short_input' value='<?php echo isset($value['hours_marked_price'][$i]) ? esc_html($value['hours_marked_price'][$i]) : ""; ?>' name='<?php echo esc_attr($args['id']); ?>[hours_marked_price][]' placeholder="<?php esc_attr_e("Marked Price","booking-calendar"); ?>">
-						<select name='<?php echo esc_attr($args['id']); ?>[hours_availability][]' class="half_input">
-						   <option value="available" <?php selected(isset($value['hour_price'][$i]) && $value['hour_price'][$i] == "available"); ?>><?php esc_html_e("Available","booking-calendar"); ?></option>
-						   <option value="booked" <?php selected(isset($value['hour_price'][$i]) && $value['hour_price'][$i] == "booked"); ?>><?php esc_html_e("Booked","booking-calendar"); ?></option>
-						   <option value="unavailable" <?php selected(isset($value['hour_price'][$i]) && $value['hour_price'][$i] == "unavailable"); ?>><?php esc_html_e("Unavailable","booking-calendar"); ?></option>
+						<select name='<?php echo esc_attr($args['id']); ?>[hours_availability][]' class="hours_availability half_input">
+						   <option value="available" <?php selected(isset($value['hours_availability'][$i]) && $value['hours_availability'][$i] == "available"); ?>><?php esc_html_e("Available","booking-calendar"); ?></option>
+						   <option value="booked" <?php selected(isset($value['hours_availability'][$i]) && $value['hours_availability'][$i] == "booked"); ?>><?php esc_html_e("Booked","booking-calendar"); ?></option>
+						   <option value="unavailable" <?php selected(isset($value['hours_availability'][$i]) && $value['hours_availability'][$i] == "unavailable"); ?>><?php esc_html_e("Unavailable","booking-calendar"); ?></option>
 						</select>
 						<input type='text' class='hours_number_availability half_input' value='<?php echo isset($value['hours_number_availability'][$i]) ? esc_html($value['hours_number_availability'][$i]) : ""; ?>' name='<?php echo esc_attr($args['id']); ?>[hours_number_availability][]' placeholder="<?php esc_attr_e("Number Availabile","booking-calendar"); ?>">
 						<input type='text' class='hour_info full_input' value='<?php echo isset($value['hour_info'][$i]) ? esc_html($value['hour_info'][$i]) : ""; ?>' name='<?php echo esc_attr($args['id']); ?>[hour_info][]' placeholder="<?php esc_attr_e("Hour Information","booking-calendar"); ?>">
@@ -797,7 +941,7 @@ class wpdevart_bc_Library {
 						<input type='text' class='hour_value short_input' value='' name='<?php echo esc_attr($args['id']); ?>[hour_value][]' placeholder="<?php esc_attr_e("Hour","booking-calendar"); ?>">
 						<input type='text' class='hour_price short_input' value='' name='<?php echo esc_attr($args['id']); ?>[hour_price][]' placeholder="<?php esc_attr_e("Price","booking-calendar"); ?>">
 						<input type='text' class='hours_marked_price short_input' value='' name='<?php echo esc_attr($args['id']); ?>[hours_marked_price][]' placeholder="<?php esc_attr_e("Marked Price","booking-calendar"); ?>">
-						<select name='<?php echo esc_attr($args['id']); ?>[hours_availability][]' class="half_input">
+						<select name='<?php echo esc_attr($args['id']); ?>[hours_availability][]' class="hours_availability half_input">
 						   <option value="available"><?php esc_html_e("Available","booking-calendar"); ?></option>
 						   <option value="booked"><?php esc_html_e("Booked","booking-calendar"); ?></option>
 						   <option value="unavailable"><?php esc_html_e("Unavailable","booking-calendar"); ?></option>
@@ -832,8 +976,8 @@ class wpdevart_bc_Library {
 			  </div>
 			  <div class="wpdevart-item-elem-container element-checkbox" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
 				<select id="<?php echo esc_attr($args['name']); ?>" name="<?php echo esc_attr($args['name']); ?>" disabled="disabled">
-				<?php foreach ($args['valid_options'] as $key => $valid_option) { ?>
-					<option value='<?php echo esc_attr($key); ?>' <?php echo selected($value,$key); ?>><?php echo esc_html($valid_option); ?></option>
+				<?php foreach ((isset($args['options']) ? self::option_lines($args['options']) : array()) as $valid_option) { ?>
+					<option><?php echo esc_html($valid_option); ?></option>
 				<?php  } ?>
 				</select>
 				<div class="drag-form-fild"><i class="fa fa-arrows-v" ></i>
@@ -856,14 +1000,14 @@ class wpdevart_bc_Library {
 			<div class="wpdevart-item-container div-for-clear">
 				<div class="section-title"> <?php echo esc_html__("Required",'booking-calendar'); ?> </div>
 				<div class="wpdevart-item-elem-container div-for-clear stylesh-checkbox" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
-					<input type='checkbox' id='required_<?php echo esc_attr($args['name']); ?>' name='<?php echo esc_attr($args['name']); ?>[required]' <?php echo checked(isset($value['required']) && $value['required'] == 'on'); ?> class="form_req">
+					<input type='checkbox' id='required_<?php echo esc_attr($args['name']); ?>' name='<?php echo esc_attr($args['name']); ?>[required]' <?php checked(isset($value['required']) && $value['required'] == 'on'); ?> class="form_req">
 					<label for='required_<?php echo esc_attr($args['name']); ?>' class="label_switch"></label>
 				</div>
 			</div>
 			<div class="wpdevart-item-container div-for-clear">
 				<div class="section-title"> <?php echo esc_html__("Multiple select",'booking-calendar'); ?> </div>
 				<div class="wpdevart-item-elem-container div-for-clear stylesh-checkbox" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
-					<input type='checkbox' id='form_multi_<?php echo esc_attr($args['name']); ?>' name='<?php echo esc_attr($args['name']); ?>[multi]' <?php echo checked(isset($value['multi']) && $value['multi'] == 'on'); ?> >
+					<input type='checkbox' id='form_multi_<?php echo esc_attr($args['name']); ?>' name='<?php echo esc_attr($args['name']); ?>[multi]' <?php checked(isset($value['multi']) && $value['multi'] == 'on'); ?> >
 					<label for='form_multi_<?php echo esc_attr($args['name']); ?>' class="label_switch"></label>
 				</div>
 			</div>
@@ -889,8 +1033,8 @@ class wpdevart_bc_Library {
 			  </div>
 			  <div class="wpdevart-item-elem-container element-checkbox" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
 				<select id="<?php echo esc_attr($args['name']); ?>" name="<?php echo esc_attr($args['name']); ?>" disabled="disabled">
-				<?php foreach ($args['valid_options'] as $key => $valid_option) { ?>
-					<option value='<?php echo esc_attr($key); ?>' <?php echo selected($value,$key); ?>><?php echo esc_html($valid_option); ?></option>
+				<?php foreach ((isset($args['options']) ? self::option_lines($args['options']) : array()) as $valid_option) { ?>
+					<option><?php echo esc_html($valid_option); ?></option>
 				<?php  } ?>
 				</select>
 				<div class="drag-form-fild"><i class="fa fa-arrows-v" ></i>
@@ -913,7 +1057,7 @@ class wpdevart_bc_Library {
 			<div class="wpdevart-item-container div-for-clear">
 				<div class="section-title"> <?php echo esc_html__("Required",'booking-calendar'); ?> </div>
 				<div class="wpdevart-item-elem-container div-for-clear stylesh-checkbox" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
-					<input type='checkbox' id='required_<?php echo esc_attr($args['name']); ?>' name='<?php echo esc_attr($args['name']); ?>[required]' <?php echo checked(isset($value['required']) && $value['required'] == 'on'); ?> class="form_req">
+					<input type='checkbox' id='required_<?php echo esc_attr($args['name']); ?>' name='<?php echo esc_attr($args['name']); ?>[required]' <?php checked(isset($value['required']) && $value['required'] == 'on'); ?> class="form_req">
 					<label for='required_<?php echo esc_attr($args['name']); ?>' class="label_switch"></label>
 				</div>
 			</div>
@@ -959,7 +1103,7 @@ class wpdevart_bc_Library {
 			    <div class="wpdevart-item-container div-for-clear">
 					<div class="section-title"> <?php echo esc_html__("Required",'booking-calendar'); ?> </div>
 					<div class="wpdevart-item-elem-container div-for-clear stylesh-checkbox" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
-						<input type='checkbox' id='required_<?php echo esc_attr($args['name']); ?>' name='<?php echo esc_attr($args['name']); ?>[required]' <?php echo checked(isset($value['required']) && $value['required'] == 'on'); ?> class="form_req">
+						<input type='checkbox' id='required_<?php echo esc_attr($args['name']); ?>' name='<?php echo esc_attr($args['name']); ?>[required]' <?php checked(isset($value['required']) && $value['required'] == 'on'); ?> class="form_req">
 					   <label for='required_<?php echo esc_attr($args['name']); ?>' class="label_switch"></label>
 					</div>
 				</div>
@@ -1002,7 +1146,7 @@ class wpdevart_bc_Library {
 			<div class="wpdevart-item-container div-for-clear">
 				<div class="section-title"> <?php echo esc_html__("Required",'booking-calendar'); ?> </div>
 				<div class="wpdevart-item-elem-container div-for-clear stylesh-checkbox" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
-					<input type='checkbox' id='required_<?php echo esc_attr($args['name']); ?>' name='<?php echo esc_attr($args['name']); ?>[required]' <?php echo checked(isset($value['required']) && $value['required'] == 'on'); ?> class="form_req">
+					<input type='checkbox' id='required_<?php echo esc_attr($args['name']); ?>' name='<?php echo esc_attr($args['name']); ?>[required]' <?php checked(isset($value['required']) && $value['required'] == 'on'); ?> class="form_req">
 					   <label for='required_<?php echo esc_attr($args['name']); ?>' class="label_switch"></label>
 				</div>
 			</div>
@@ -1041,7 +1185,7 @@ class wpdevart_bc_Library {
 			    <div class="wpdevart-item-container div-for-clear">
 					<div class="section-title"> <?php echo esc_html__("Required",'booking-calendar'); ?> </div>
 					<div class="wpdevart-item-elem-container div-for-clear stylesh-checkbox" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
-						<input type='checkbox' id='required_<?php echo esc_attr($args['name']); ?>' name="<?php echo esc_attr($args['name']); ?>[required]" <?php echo checked(isset($value['required']) && $value['required'] == 'on'); ?> class="form_req">
+						<input type='checkbox' id='required_<?php echo esc_attr($args['name']); ?>' name="<?php echo esc_attr($args['name']); ?>[required]" <?php checked(isset($value['required']) && $value['required'] == 'on'); ?> class="form_req">
 					   <label for='required_<?php echo esc_attr($args['name']); ?>' class="label_switch"></label>
 					</div>
 				</div>
@@ -1049,21 +1193,21 @@ class wpdevart_bc_Library {
 					<div class="section-title"> <?php echo esc_html__("Is Email",'booking-calendar'); ?> 
 					<span class="wpdevart-info-container">?<span class="wpdevart-info"><?php echo esc_html__("Use only for Email field",'booking-calendar'); ?></span></span></div>
 					<div class="wpdevart-item-elem-container div-for-clear stylesh-checkbox" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
-						<input type='checkbox' id='form_isemail_<?php echo esc_attr($args['name']); ?>' name='<?php echo esc_attr($args['name']); ?>[isemail]' <?php echo checked(isset($value['isemail']) && $value['isemail'] == 'on'); ?> >
+						<input type='checkbox' id='form_isemail_<?php echo esc_attr($args['name']); ?>' name='<?php echo esc_attr($args['name']); ?>[isemail]' <?php checked(isset($value['isemail']) && $value['isemail'] == 'on'); ?> >
 					   <label for='form_isemail_<?php echo esc_attr($args['name']); ?>' class="label_switch"></label>
 					</div>
 				</div>
 			    <div class="wpdevart-item-container div-for-clear red-section">
 					<div class="section-title"> <?php echo esc_html__("Confirm Email",'booking-calendar'); ?></div>
 					<div class="wpdevart-item-elem-container div-for-clear stylesh-checkbox" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
-						<input type='checkbox' id='form_confirm_email_<?php echo esc_attr($args['name']); ?>' name='<?php echo esc_attr($args['name']); ?>[confirm_email]' <?php echo checked(isset($value['confirm_email']) && $value['confirm_email'] == 'on'); ?> >
+						<input type='checkbox' id='form_confirm_email_<?php echo esc_attr($args['name']); ?>' name='<?php echo esc_attr($args['name']); ?>[confirm_email]' <?php checked(isset($value['confirm_email']) && $value['confirm_email'] == 'on'); ?> >
 					   <label for='form_confirm_email_<?php echo esc_attr($args['name']); ?>' class="label_switch"></label>
 					</div>
 				</div>
 			    <div class="wpdevart-item-container div-for-clear">
 					<div class="section-title"> <?php echo esc_html__("Is Name",'booking-calendar'); ?></div>
 					<div class="wpdevart-item-elem-container div-for-clear stylesh-checkbox" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
-						<input type='checkbox' id='form_isname_<?php echo esc_attr($args['name']); ?>' name='<?php echo esc_attr($args['name']); ?>[isname]' <?php echo checked(isset($value['isname']) && $value['isname'] == 'on'); ?> >
+						<input type='checkbox' id='form_isname_<?php echo esc_attr($args['name']); ?>' name='<?php echo esc_attr($args['name']); ?>[isname]' <?php checked(isset($value['isname']) && $value['isname'] == 'on'); ?> >
 					   <label for='form_isname_<?php echo esc_attr($args['name']); ?>' class="label_switch"></label>
 					</div>
 				</div>
@@ -1122,7 +1266,7 @@ class wpdevart_bc_Library {
 			<div class="wpdevart-item-container div-for-clear">
 				<div class="section-title"> <?php echo esc_html__("Required",'booking-calendar'); ?> </div>
 				<div class="wpdevart-item-elem-container div-for-clear stylesh-checkbox" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
-					<input type='checkbox' id='required_<?php echo esc_attr($args['name']); ?>' name='<?php echo esc_attr($args['name']); ?>[required]' <?php echo checked(isset($value['required']) && $value['required'] == 'on'); ?> class="form_req">
+					<input type='checkbox' id='required_<?php echo esc_attr($args['name']); ?>' name='<?php echo esc_attr($args['name']); ?>[required]' <?php checked(isset($value['required']) && $value['required'] == 'on'); ?> class="form_req">
 					<label for='required_<?php echo esc_attr($args['name']); ?>' class="label_switch"></label>
 				</div>
 			</div>
@@ -1190,7 +1334,7 @@ class wpdevart_bc_Library {
 			<div class="wpdevart-item-container div-for-clear">
 				<div class="section-title"> <?php echo esc_html__("Required",'booking-calendar'); ?> </div>
 				<div class="wpdevart-item-elem-container div-for-clear stylesh-checkbox" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
-					<input type='checkbox' id='required_<?php echo esc_attr($args['name']); ?>' name='<?php echo esc_attr($args['name']); ?>[required]' <?php echo checked(isset($value['required']) && $value['required'] == 'on'); ?> class="form_req">
+					<input type='checkbox' id='required_<?php echo esc_attr($args['name']); ?>' name='<?php echo esc_attr($args['name']); ?>[required]' <?php checked(isset($value['required']) && $value['required'] == 'on'); ?> class="form_req">
 					<label for='required_<?php echo esc_attr($args['name']); ?>' class="label_switch"></label>
 				</div>
 			</div>
@@ -1217,8 +1361,7 @@ class wpdevart_bc_Library {
 	
     public static function wpdevart_extras_field($args,$value = "") {
        if(isset($value["items"]) && is_array($value["items"])) {
-		   $last_element = end($value["items"]);
-		   $max_id = str_replace('field_item', '', $last_element['name']);
+		   $max_id = self::max_field_number($value["items"], 'field_item');
 	   } else {
 		   $max_id = 3;
 	   }	 
@@ -1227,7 +1370,7 @@ class wpdevart_bc_Library {
 	   <div class="wpdevart-item-container wpdevart-item-parent-container div-for-clear">
 	      <div class="wpdevart-fild-item-container">
 			  <div class="section-title">
-				 <span class="section-title-txt"><?php if(isset($args['label'])) echo esc_html($args['label']); ?>
+				 <span class="section-title-txt"><?php if(isset($args['label'])) echo esc_html($args['label']); ?></span>
 			  </div>
 			  <div class="wpdevart-item-elem-container element-radio" id="wpdevart_wrap_<?php if(isset($args['name'])) echo esc_attr($args['name']); ?>">
 				<div class="drag-form-fild"><i class="fa fa-arrows-v" ></i>
@@ -1246,12 +1389,30 @@ class wpdevart_bc_Library {
 					<input type="text" id="label_<?php echo esc_attr($args['name']); ?>" name="<?php echo esc_attr($args['name']); ?>[label]" value="<?php if(isset($value['label'])) echo esc_html($value['label']); ?>" class="form_label">
 				</div>
 			</div>
+		<?php
+			$view = isset($value['view']) ? $value['view'] : '';
+			$no_checkboxes = array('pro' => 'extended'); ?>
+		<div class="wpdevart-item-container div-for-clear">
+			<div class="section-title"> <?php echo esc_html__("Show as",'booking-calendar'); ?> </div>
+			<div class="wpdevart-item-elem-container div-for-clear">
+				<div class="stylesh-select">
+				<select name="<?php echo esc_attr($args['name']); ?>[view]" id="view_<?php echo esc_attr($args['name']); ?>" class="wpdevart-extra-view" aria-label="<?php echo esc_attr__("Show as",'booking-calendar'); ?>">
+					<option value="" <?php selected($view, ''); ?>><?php esc_html_e('Drop down list','booking-calendar'); ?></option>
+					<option value="buttons" <?php selected($view, 'buttons'); ?>><?php esc_html_e('+ and − buttons','booking-calendar'); ?></option>
+					<option value="checkbox" <?php selected($view, 'checkbox'); ?> <?php disabled(self::is_pro($no_checkboxes) && $view !== 'checkbox'); ?>><?php echo esc_html(__('Checkboxes','booking-calendar').(self::is_pro($no_checkboxes) ? ' (Extended)' : '')); ?></option>
+				</select>
+				</div>
+				<?php if(self::is_pro($no_checkboxes) && $view === 'checkbox') { ?>
+					<p class="wpdevart-extra-note"><?php esc_html_e('Checkboxes are only in the Extended version. Your visitors see a drop down list that starts with nothing chosen.','booking-calendar'); ?></p>
+				<?php } ?>
+			</div>
+		</div>
 			<div class="wpdevart-item-container div-for-clear">
 				<div class="section-title"> <?php echo esc_html__("Regardless of counting days",'booking-calendar'); ?> 
 				<?php echo WPDEVART_PRO == "free" ? "<span class='pro_feature' data-pro='" . esc_attr(WPDEVART_PRO)  . "'>(Pro)</span>" : ""; ?>
 				</div>
 				<div class="wpdevart-item-elem-container div-for-clear stylesh-checkbox" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
-					<input type='checkbox' id='independent_<?php echo esc_attr($args['name']); ?>' name='<?php echo esc_attr($args['name']); ?>[independent]' <?php echo checked(isset($value['independent']) && $value['independent'] == 'on'); ?> <?php echo WPDEVART_PRO == "free" ? "class='pro-field'" : ""; ?>>
+					<input type='checkbox' id='independent_<?php echo esc_attr($args['name']); ?>' name='<?php echo esc_attr($args['name']); ?>[independent]' <?php checked(isset($value['independent']) && $value['independent'] == 'on'); ?> <?php echo WPDEVART_PRO == "free" ? "class='pro-field'" : ""; ?>>
 			        <label for='independent_<?php echo esc_attr($args['name']); ?>' class="label_switch"></label>
 				</div>
 			</div>
@@ -1260,7 +1421,7 @@ class wpdevart_bc_Library {
 				<?php echo WPDEVART_PRO == "free" ? "<span class='pro_feature' data-pro='" . esc_attr(WPDEVART_PRO)  . "'>(Pro)</span>" : ""; ?>
 				</div>
 				<div class="wpdevart-item-elem-container div-for-clear stylesh-checkbox" id="wpdevart_wrap_<?php echo esc_attr($args['name']); ?>">
-					<input type='checkbox' id='independent_counts_<?php echo esc_attr($args['name']); ?>' name='<?php echo esc_attr($args['name']); ?>[independent_counts]' <?php echo checked(isset($value['independent_counts']) && $value['independent_counts'] == 'on'); ?> <?php echo WPDEVART_PRO == "free" ? "class='pro-field'" : ""; ?>>
+					<input type='checkbox' id='independent_counts_<?php echo esc_attr($args['name']); ?>' name='<?php echo esc_attr($args['name']); ?>[independent_counts]' <?php checked(isset($value['independent_counts']) && $value['independent_counts'] == 'on'); ?> <?php echo WPDEVART_PRO == "free" ? "class='pro-field'" : ""; ?>>
 			        <label for='independent_counts_<?php echo esc_attr($args['name']); ?>' class="label_switch"></label>
 				</div>
 			</div>
@@ -1277,9 +1438,9 @@ class wpdevart_bc_Library {
 							<li>Price type</li>
 							<li>Price/Percent</li>
 						</ul>
-						<?php if(isset($args["items"]) && count($args["items"])) { ?>
+						<?php /* the list is always there: the button for a new item adds to it */ ?>
 							<ul class="wpdevart-extra-item-container div-for-clear">
-							<?php foreach($args["items"] as $key=>$item) {
+							<?php foreach((isset($args["items"]) && is_array($args["items"])) ? $args["items"] : array() as $key=>$item) {
 								if(isset($value['items'][''.$key.''])) {
 									$val = $value['items'][''.$key.''];
 								} else {
@@ -1287,8 +1448,7 @@ class wpdevart_bc_Library {
 								}
 								self::wpdevart_extras_field_item($args['name'],$item,$val);
 							 } ?>
-							</ul> 
-						<?php } ?>
+							</ul>
 						<?php if(WPDEVART_PRO == "free") : ?>
 						<ul class="pro-feature extra-items-labels div-for-clear">
 							<li></li>
@@ -1305,6 +1465,113 @@ class wpdevart_bc_Library {
 	  <?php
 	}
 	
+	/* The days a booking uses. $nights: the check-out day of a stay is not used. */
+	public static function booking_days($booking, $nights = false) {
+		if (isset($booking['single_day']) && (string) $booking['single_day'] !== '') {
+			return array($booking['single_day']);
+		}
+		$first = isset($booking['check_in']) ? strtotime((string) $booking['check_in']) : false;
+		if ($first === false) {
+			return array();
+		}
+		$last = isset($booking['check_out']) ? strtotime((string) $booking['check_out']) : false;
+		$count = $last === false ? 0 : (int) round(abs($last - $first) / DAY_IN_SECONDS);
+		$days = array();
+		for ($i = 0; $i <= $count; $i++) {
+			if ($nights && $i == $count) {
+				break;
+			}
+			$days[] = gmdate('Y-m-d', strtotime('+' . $i . ' day', $first));
+		}
+		return $days;
+	}
+
+	/* The data of a calendar day after $change places are added to it, or taken from it ($change below zero). */
+	public static function change_day($day_data, $change, $start_hour = '', $end_hour = '') {
+		if ((string) $start_hour === '') {
+			return self::change_places($day_data, $change);
+		}
+		$list = isset($day_data['hours']) && is_array($day_data['hours']) ? $day_data['hours'] : array();
+		$times = null;
+		if ((string) $end_hour !== '' && !isset($list[$end_hour])) {
+			/* the last hour was renamed or deleted after the booking: the hours until its time, never the rest of the day */
+			$times = wpdevart_bc_Blocked_Days::hour_times(array_merge(array_map('strval', array_keys($list)), array((string) $end_hour)));
+		}
+		$hours = 0;
+		$booked = false;
+		foreach ($list as $key => $hour) {
+			if ((string) $key === (string) $start_hour) {
+				$booked = true;
+			} elseif ($booked && $times && (!$times[$key] || !$times[$end_hour] || $times[$key][0] > $times[$end_hour][0])) {
+				$booked = false;
+			}
+			if ($booked) {
+				$day_data['hours'][$key] = self::change_places($hour, $change);
+				$hours++;
+			}
+			if ((string) $end_hour === '' || (string) $key === (string) $end_hour) {
+				$booked = false;
+			}
+		}
+		return $hours ? self::change_places($day_data, $change * $hours) : $day_data;
+	}
+
+	private static function change_places($item, $change) {
+		$item['available'] = (isset($item['available']) ? self::places($item['available']) : 0) + $change;
+		/* a day or an hour closed by the site owner stays closed */
+		if (! isset($item['status']) || $item['status'] !== 'unavailable') {
+			if ($change < 0 && $item['available'] <= 0) {
+				$item['status'] = 'booked';
+			} elseif ($change > 0 && $item['available'] > 0) {
+				$item['status'] = 'available';
+			}
+		}
+		return $item;
+	}
+
+	/* Takes the places of a booking out of the calendar ($take = true) or gives them back. */
+	public static function change_availability($calendar_id, $booking, $take, $nights = false) {
+		global $wpdb;
+		$count = isset($booking['count_item']) ? intval($booking['count_item']) : 1;
+		$start_hour = isset($booking['start_hour']) ? $booking['start_hour'] : '';
+		$end_hour = isset($booking['end_hour']) ? $booking['end_hour'] : '';
+		self::lock('calendar' . intval($calendar_id), true);
+		foreach (self::booking_days($booking, $nights) as $day) {
+			$unique_id = intval($calendar_id) . '_' . $day;
+			$day_data = json_decode((string) $wpdb->get_var($wpdb->prepare('SELECT data FROM ' . $wpdb->prefix . 'wpdevart_dates WHERE unique_id=%s', $unique_id)), true); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- this plugin's own table.
+			if (! is_array($day_data)) {
+				continue; /* a day that is not in the calendar (for example a closed week day inside a stay) */
+			}
+			$wpdb->update( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- this plugin's own table.
+				$wpdb->prefix . 'wpdevart_dates',
+				array('data' => json_encode(self::change_day($day_data, $take ? -$count : $count, $start_hour, $end_hour))),
+				array('unique_id' => $unique_id),
+				array('%s'),
+				array('%s')
+			);
+		}
+		self::lock('calendar' . intval($calendar_id), false);
+	}
+
+	/* The highest number in the names of the fields ('form_field12' => 12). The last field is not always the newest one: fields can be sorted. */
+	public static function max_field_number($fields, $prefix) {
+		$max = 0;
+		foreach((array) $fields as $field) {
+			if(is_array($field) && isset($field['name']) && is_string($field['name'])) {
+				$max = max($max, (int) str_replace($prefix, '', $field['name']));
+			}
+		}
+		return $max;
+	}
+
+	/* The options of a drop down field, one per line, with the line ends of any system. */
+	public static function option_lines($options) {
+		if(is_array($options)) {
+			return $options;
+		}
+		return preg_split('/\r\n|\r|\n/', (string) $options);
+	}
+
 	public static function wpdevart_redirect($url){
 		$url = esc_url_raw( html_entity_decode( $url ) ); ?>
 			<script>
@@ -1336,10 +1603,11 @@ class wpdevart_bc_Library {
 	  <?php
 	}
 	
-	public static function items_nav($wpdevart_page,$items_count,$form_id){ ?>   
+	public static function items_nav($wpdevart_page,$items_count,$form_id){
+		$pages_count = max(1, (int) ceil((int) $items_count / 20)); ?>   
         <script type="text/javascript">
 			function get_page(x,y) {
-				var items_county=<?php if($items_count){ if($items_count%20){ echo (int) (($items_count-$items_count%20)/20+1);} else echo (int) (($items_count-$items_count%20)/20);} else echo 1;?>;
+				var items_county=<?php echo (int) $pages_count; ?>;
 				switch(y) {
 					case 1:
 						if(x >= items_county) {
@@ -1369,7 +1637,7 @@ class wpdevart_bc_Library {
 		</script>
 		<div class="tablenav top">
 			<div class="tablenav-pages">
-				<span class="displaying-num"><?php echo esc_html($items_count); ?> items</span>
+				<span class="displaying-num"><?php echo esc_html($items_count); ?> <?php esc_html_e('items','booking-calendar'); ?></span>
 				<?php 
 				if($items_count > 20) {
 					$first = "first-page tablenav-pages-navspan button";
@@ -1382,7 +1650,7 @@ class wpdevart_bc_Library {
 						$next = "tablenav-pages-navspan button next-page";
 						$last = "tablenav-pages-navspan button last-page"; 
 					}
-					if($wpdevart_page>=(1+($items_count-$items_count%20)/20) ) {
+					if($wpdevart_page >= $pages_count) {
 						$first = "tablenav-pages-navspan button first-page ";
 						$prev = "tablenav-pages-navspan button prev-page";
 						$next = "tablenav-pages-navspan button next-page disabled";
@@ -1394,7 +1662,7 @@ class wpdevart_bc_Library {
 						<span class="paging-input">
 						<span class="total-pages"><?php echo (int) $wpdevart_page; ?></span>
 						of <span class="total-pages">
-						<?php echo (int) (($items_count-$items_count%20)/20+1); ?>
+						<?php echo (int) $pages_count; ?>
 						</span>
 						</span>
 						<a class="<?php echo esc_attr($next); ?>" href="javascript:get_page(<?php echo (int) $wpdevart_page; ?>,1);">›</a>
@@ -1403,12 +1671,13 @@ class wpdevart_bc_Library {
 				<?php } ?>
 			</div>
 	    </div >
-		<input type="hidden" class="wpdevart_page" name="wpdevart_page" value="<?php echo (isset($_POST['wpdevart_page']))? esc_attr(sanitize_text_field(wp_unslash($_POST['wpdevart_page']))): 1; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- read-only: only echoes back the current list page number for the pagination form; no state change. ?>"  />
+		<input type="hidden" class="wpdevart_page" name="wpdevart_page" value="<?php echo (int) max(1, $wpdevart_page); ?>"  />
 		<?php
 	
 	}
 	
-	private function text_for_tr($options) {
+	/* The texts for the visitor from "Default Texts" of a theme. */
+	public function text_for_tr($options) {
 		$for_tr = array(
 			"for_available" => "available",
 			"for_booked" => "Booked",
@@ -1446,6 +1715,8 @@ class wpdevart_bc_Library {
 			"for_notify_user_deleted" => "Email on delete to user doesn't send",
 			"for_pay_in_cash" => "Pay in cash",
 			"for_paypal" => "Pay with PayPal",
+			"for_stripe" => "Pay by card",
+			"for_bank_transfer" => "Bank transfer",
 			"for_shipping_info" => "Same as billing info"
 		);
 		
@@ -1462,13 +1733,168 @@ class wpdevart_bc_Library {
 		return $for_trarray;
 	}
 
-	public function send_mail($data, $from, $options, $type = '') {
-		if(file_exists(ABSPATH . WPINC . '/PHPMailer/PHPMailer.php')){
-			require_once ABSPATH . WPINC . '/PHPMailer/PHPMailer.php';
-			require_once ABSPATH . WPINC . '/PHPMailer/Exception.php';
-		}else{
-			require_once ABSPATH . WPINC . '/class-phpmailer.php';
+	/* A number typed with a comma, spaces or a percent sign: "12,50" is 12.50, "1,200" and "1 200" are 1200. A text that is no number stays as it is. */
+	public static function number($value) {
+		$text = is_scalar($value) ? trim((string) $value) : '';
+		$number = self::join_thousands(rtrim(rtrim($text, '%')), "\\s'");
+		if (preg_match('/^-?[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/', $number)) {
+			$number = str_replace(',', '', $number);
+		} elseif (preg_match('/^-?(\d+|\d{1,3}(\.\d{3})+),\d+$/', $number)) {
+			$number = str_replace(array('.', ','), array('', '.'), $number);
 		}
+		return is_numeric($number) ? $number : $text;
+	}
+
+	/* The price of a day, an hour or an extra for counting: older versions saved "12,50" as it was typed and counted only 12. */
+	public static function price_number($price) {
+		return (float) self::number($price);
+	}
+
+	/* "1 200" and "1'200" are 1200; the spaces can also be fixed or narrow ones. $signs: what can stand between the thousands. */
+	private static function join_thousands($text, $signs) {
+		return preg_replace('/(?<=\d)(?:[' . $signs . ']|\xC2\xA0|\xE2\x80\xAF|\xE2\x80\x99)(?=\d{3}(?!\d))/', '', $text);
+	}
+
+	/*
+	 * The free places of a day or an hour as a number. Older versions saved every text: "1,000" is 1000 and "10 rooms" is 10.
+	 * A text without a number ("unlimited") is one place.
+	 */
+	public static function places($value) {
+		$text = is_scalar($value) ? trim((string) $value) : '';
+		if ($text === '' || is_numeric($text)) {
+			return (int) $text;
+		}
+		return preg_match('/-?\d+/', self::join_thousands($text, "\\s',."), $number) ? (int) $number[0] : 1;
+	}
+
+	/* The name of an hour as it is saved with a booking: one line of text without tags and backslashes, at most 60 characters. */
+	public static function hour_name($name) {
+		return is_scalar($name) ? trim(mb_substr(sanitize_text_field(str_replace('\\', '', (string) $name)), 0, 60)) : '';
+	}
+
+	/* The hours of a day with names that can be booked. A name that another hour already has stays as it is. */
+	public static function clean_hours($hours) {
+		$clean = array();
+		foreach ($hours as $name => $hour) {
+			$new = self::hour_name($name);
+			$clean[$new === '' || isset($clean[$new]) || ($new !== (string) $name && isset($hours[$new])) ? $name : $new] = $hour;
+		}
+		return $clean;
+	}
+
+	/* Today on the clock of the site. */
+	public static function today() {
+		return current_time('Y-m-d');
+	}
+
+	/*
+	 * A day as the booking form sends it (YYYY-MM-DD), '' for everything else: a visitor can send any text, and
+	 * strtotime() would also understand "@-99999999999999" or "+9999999 days".
+	 */
+	public static function form_date($date) {
+		if (!is_string($date) || !preg_match('/^(\d{4})-(\d{1,2})-(\d{1,2})$/', trim($date), $parts) || !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) {
+			return '';
+		}
+		return sprintf('%04d-%02d-%02d', $parts[1], $parts[2], $parts[3]);
+	}
+
+	/* A price as text with at most two decimals, rounded like in the booking form: "89.7", "1250". Another text stays as it is. */
+	public static function price_text($price) {
+		if (!is_numeric($price)) {
+			return (string) $price;
+		}
+		$text = number_format((float) $price + ($price < 0 ? -1e-9 : 1e-9), 2, '.', '');
+		return (float) $text == 0 ? '0' : rtrim(rtrim($text, '0'), '.');
+	}
+
+	/* The sum before the discount of a booking ("149.7 - 10% = 134.73"). The total is rounded, so the prices give the exact sum. */
+	public static function before_discount($booking) {
+		$total = (float) $booking['total_price'];
+		$off = (float) $booking['sale_percent'];
+		$percent = !isset($booking['sale_type']) || $booking['sale_type'] != 'price';
+		$sum = (float) $booking['price'] + (float) $booking['extras_price'];
+		if (abs(($percent ? $sum * (100 - $off) / 100 : $sum - $off) - $total) < 0.011) {
+			return self::price_text($sum);
+		}
+		if (!$percent) {
+			return self::price_text($total + $off);
+		}
+		return self::price_text($off == 100 ? $booking['price'] : $total * 100 / (100 - $off));
+	}
+
+	/* A day (YYYY-MM-DD) in the date format of a theme; the names of the months are in the language of the site. */
+	public static function date_text($format, $day) {
+		$time = strtotime((string) $day);
+		return $time === false ? '' : date_i18n((string) $format !== '' ? $format : 'F j, Y', $time);
+	}
+
+	/* The answer of a form field as HTML: several choices are separated by commas, a long text keeps its lines. */
+	public static function answer_html($value) {
+		return nl2br(esc_html(str_replace('|wpdev|', ', ', (string) $value)));
+	}
+
+	/*
+	 * The discounts of a theme by number of days (sale_conditions) or hours (hours_sale_conditions); there are none if only one
+	 * day or hour can be chosen. The script and the check of a booking use the same numbers.
+	 */
+	public static function discounts($theme, $key) {
+		$choice = $key === 'sale_conditions' ? 'type_days_selection' : 'type_hours_selection';
+		if (isset($theme[$choice]) && in_array($theme[$choice], array('single_day', 'single_hour'), true)) {
+			return array();
+		}
+		$list = isset($theme[$key]) && is_array($theme[$key]) ? $theme[$key] : array();
+		if (isset($list['percent']) && is_array($list['percent'])) {
+			$list['percent'] = array_map(array(__CLASS__, 'number'), $list['percent']);
+		}
+		return $list;
+	}
+
+	/*
+	 * A text as the column of a plugin table can store it: too long texts are cut and characters unknown to the charset of
+	 * the table (emoji in the older tables) are left out. WordPress would refuse to save the whole row otherwise.
+	 */
+	public static function fit_column($table, $column, $text) {
+		global $wpdb;
+		$fit = $wpdb->strip_invalid_text_for_column($wpdb->prefix . $table, $column, (string) $text);
+		return is_wp_error($fit) ? $text : trim($fit);
+	}
+
+	/* Shortcodes of the mails that only the Extended version fills. */
+	private static $guest_shortcodes = array("[bookinglink]" => "", "[paid]" => "", "[rest]" => "");
+
+	/* The error of the last mail that could not be sent. */
+	private $mail_error = '';
+
+	/*
+	 * The e-mails are in the language of the site, also when they are sent by an administrator with another language in the
+	 * profile. True if the language was changed: site_language(false) changes it back.
+	 */
+	public static function site_language($on = true) {
+		if ($on) {
+			if (!function_exists('switch_to_locale') || empty($GLOBALS['wp_locale_switcher']) || !switch_to_locale(get_locale())) {
+				return false;
+			}
+			add_filter('plugin_locale', 'get_locale');
+		} else {
+			restore_previous_locale();
+		}
+		/* older versions of WordPress do not find the translations of the plugin after the change */
+		load_plugin_textdomain('booking-calendar', false, basename(WPDEVART_PLUGIN_DIR) . '/languages'); // phpcs:ignore PluginCheck.CodeAnalysis.DiscouragedFunctions.load_plugin_textdomainFound -- see registr_requeried_scripts() in the main file.
+		remove_filter('plugin_locale', 'get_locale');
+		return true;
+	}
+
+	/* The notifications of a booking. $from: book, reservation or payment, $type: its new status. Returns the results: array(administrator, user). */
+	public function send_mail($data, $from, $options, $type = '') {
+		$changed = self::site_language();
+		$result = $this->send_notifications($data, $from, $options, $type);
+		if ($changed) {
+			self::site_language(false);
+		}
+		return $result;
+	}
+
+	private function send_notifications($data, $from, $options, $type) {
 		$for_trarray = $this->text_for_tr($options);
 		$sale_percent_html = "";
 		$hour_html = "";
@@ -1487,19 +1913,20 @@ class wpdevart_bc_Library {
 		$data['sale_percent'] = isset($data['sale_percent']) && is_numeric($data['sale_percent']) ? $data['sale_percent'] : '';
 		if(!empty($data['sale_percent'])){
 			if($data['sale_type'] == "percent"){
-				$sale_percent_value = (floatval($data['sale_percent']) != 100) ? ((floatval($data['total_price']) * 100) / (100 - floatval($data['sale_percent']))) : $data['price'];
+				$sale_percent_value = self::before_discount($data);
 				$sale_percent_html = (($cur_pos == "before" ? $currency : '') . $sale_percent_value . ($cur_pos == "after" ? $currency : '')) . " - " . $data['sale_percent'] . "% = ";
 			} else {
-				$sale_percent_value = floatval($data['total_price']) + floatval($data['sale_percent']);
+				$sale_percent_value = self::before_discount($data);
 				$sale_percent_html = (($cur_pos == "before" ? $currency : '') . $sale_percent_value . ($cur_pos == "after"  ? $currency : '')) . " - " . ($cur_pos == "before" ? $currency : '') . $data['sale_percent'] . ($cur_pos == "after" ? $currency : '') ." = ";
 			}
 		}
+		$date_format = isset($options['date_format']) ? $options['date_format'] : '';
 		if($data['check_in']) {
-			$check_in = gmdate($options["date_format"], strtotime($data['check_in']));
-			$check_out = gmdate($options["date_format"], strtotime($data['check_out']));
+			$check_in = self::date_text($date_format, $data['check_in']);
+			$check_out = self::date_text($date_format, $data['check_out']);
 			$res_day = $check_in. "-" .$check_out;
 		} else {
-			$res_day = gmdate($options["date_format"], strtotime($data['single_day']));
+			$res_day = self::date_text($date_format, $data['single_day']);
 		}
 		$hide_price = (isset($options['hide_price']) && $options['hide_price'] == "on") ? true : false;
 		if(isset($data['start_hour']) && $data['start_hour'] != ""){
@@ -1516,10 +1943,10 @@ class wpdevart_bc_Library {
 						<tr><td style='padding: 4px 7px;'>".__('Reservation dates','booking-calendar')."</td><td style='padding: 4px 7px;'>".$res_day."</td></tr>".$hour_html."
 						<tr><td style='padding: 4px 7px;'>".$for_trarray["for_item_count"]."</td><td style='padding: 4px 7px;'>".$data['count_item']."</td></tr>";
 		if($data['price'] != "NaN" && !$hide_price){				
-			$res_info .= "<tr><td style='padding: 4px 7px;'>".$for_trarray["for_price"]."</td> <td style='padding: 4px 7px;'>".($cur_pos == "before" ? esc_html($currency) : '') . $data['price'] . ($cur_pos == "after" ? esc_html($currency) : '')."</td></tr>";
+			$res_info .= "<tr><td style='padding: 4px 7px;'>".$for_trarray["for_price"]."</td> <td style='padding: 4px 7px;'>".($cur_pos == "before" ? esc_html($currency) : '') . self::price_text($data['price']) . ($cur_pos == "after" ? esc_html($currency) : '')."</td></tr>";
 		}
 		if($data['total_price'] != "NaN" && !$hide_price){
-			$res_info .= "<tr><td style='padding: 4px 7px;'>".$for_trarray["for_total"]."</td> <td style='padding: 4px 7px;'>".$sale_percent_html . ($cur_pos == "before" ? esc_html($currency) : '') . $data['total_price'] . ($cur_pos == "after" ? esc_html($currency) : '')."</td></tr>";
+			$res_info .= "<tr><td style='padding: 4px 7px;'>".$for_trarray["for_total"]."</td> <td style='padding: 4px 7px;'>".$sale_percent_html . ($cur_pos == "before" ? esc_html($currency) : '') . self::price_text($data['total_price']) . ($cur_pos == "after" ? esc_html($currency) : '')."</td></tr>";
 		}
 		$res_info .= "</table>";
 		$form = "";
@@ -1531,7 +1958,7 @@ class wpdevart_bc_Library {
 				if($form_fild_data['type'] == 'countries' && trim($form_fild_data['value']) != "") {
 					$form .= "<tr><td style='padding: 4px 7px;'>". self::translated_text($form_fild_data["label"],$data['lang']) ."</td> <td style='padding: 4px 7px;'>". esc_html( isset( $countries[$form_fild_data["value"]] ) ? $countries[$form_fild_data["value"]] : '' ) ."</td></tr>";
 				}else {
-					$form .= "<tr><td style='padding: 4px 7px;'>". self::translated_text($form_fild_data["label"],$data['lang']) ."</td> <td style='padding: 4px 7px;'>". esc_html( $form_fild_data["value"] ) ."</td></tr>";
+					$form .= "<tr><td style='padding: 4px 7px;'>". self::translated_text($form_fild_data["label"],$data['lang']) ."</td> <td style='padding: 4px 7px;'>". self::answer_html($form_fild_data["value"]) ."</td></tr>";
 				}
 			}
 			$form .= "</table>";
@@ -1540,7 +1967,9 @@ class wpdevart_bc_Library {
 			$extras .= "<table border='1' style='border-collapse:collapse;min-width: 360px;border-color: #c6c6c6;'>";
 			$extras .= "<caption style='text-align:left;'>".__('Extra Information','booking-calendar')."</caption>";
 			foreach($extras_data as $extra_data) {
-				$extras .= "<tr><td colspan='2' style='padding: 4px 7px;'>".self::translated_text($extra_data["group_label"],$data['lang'])."</td></tr>";
+				if($extra_data["group_label"] !== "") {
+					$extras .= "<tr><td colspan='2' style='padding: 4px 7px;'>".self::translated_text($extra_data["group_label"],$data['lang'])."</td></tr>";
+				}
 				$extras .= "<tr><td style='padding: 4px 7px;'>". self::translated_text($extra_data["label"],$data['lang']) ."</td>"; 
 				$extras .= "<td style='padding: 4px 7px;'>";
 				if($extra_data["price_type"] == "percent") {
@@ -1602,180 +2031,233 @@ class wpdevart_bc_Library {
 		}
 		
 		
+		$shortcodes = array(
+			"[calendartitle]" => $this->get_calendar_title($data['calendar_id']),
+			"[details]" => $res_info,
+			"[siteurl]" => $site_url,
+			"[form]" => $form,
+			"[extras]" => $extras,
+			"[totalprice]" => self::price_text($data['total_price']),
+			"[ID]" => $data["id"]
+		) + self::$guest_shortcodes;
+		$shortcodes = apply_filters('wpdevart_booking_mail_shortcodes', $shortcodes, $data, $options);
 		/*Attachment*/
 		$attachments = ($from == 'book') ? $data['files'] : array();
 		
 		/*Email to admin*/
-		if(count($admin_email_types)) {	
-			foreach($admin_email_types as $admin_email_type) {
-				$to = "";
-				$from = "";
-				$fromname = "";
-				$subject = "";
-				$content = "";
-				if(isset($options[$admin_email_type.'_to']) && $options[$admin_email_type.'_to'] != "") {
-					$to = stripslashes($options[$admin_email_type.'_to']);
-				}
-				if(isset($options[$admin_email_type.'_fromname']) && $options[$admin_email_type.'_fromname'] != "") {
-					$fromname = stripslashes(self::translated_text($options[$admin_email_type.'_fromname'],$data['lang']));
-				}
-				if(isset($options[$admin_email_type.'_subject']) && $options[$admin_email_type.'_subject'] != "") {
-					$subject = self::translated_text($options[$admin_email_type.'_subject'],$data['lang']);
-				}
-				if(isset($options[$admin_email_type.'_content']) && $options[$admin_email_type.'_content'] != "") {
-					$content = stripslashes(self::translated_text($options[$admin_email_type.'_content'],$data['lang']));
-					$content = str_replace("[calendartitle]", $this->get_calendar_title($data['calendar_id']), $content);
-					$content = str_replace("[details]", $res_info, $content);
-					$content = str_replace("[siteurl]", $site_url, $content);
-					$content = str_replace("[moderatelink]", $moderate_link, $content);
-					$content = str_replace("[form]", $form, $content);
-					$content = str_replace("[extras]", $extras, $content);
-					$content = str_replace("[totalprice]", $data['total_price'], $content);
-					$content = str_replace("[ID]", $data["id"], $content);
-					$mail_content = "<div class='wpdevart_email' style='text-align: center;color:".((isset($options['mail_color']) && $options['mail_color'] != "") ? $options['mail_color'] : "#5A5A5A")." !important;background-color:".((isset($options['mail_bg']) && $options['mail_bg'] != "") ? $options['mail_bg'] : "#e8e8f7")." !important;line-height: 1.5;font-size: 15px;'>";
-					if(isset($options['mail_header_img']) && $options['mail_header_img'] != ""){
-						$mail_content .= "<img src='".esc_url($options['mail_header_img'])."' style='max-width:670px;margin:20px auto 0;'>";
-					}
-					$mail_content .= "<div style='width: 670px;margin: 0 auto;padding: 15px;background-color:" .((isset($options['mail_content_bg']) && $options['mail_content_bg'] != "") ? $options['mail_content_bg'] : "#e8e8f7")." !important;'>".$content."</div>";
-					if(isset($options['mail_footer_text']) && $options['mail_footer_text'] != ""){
-						$mail_content .= "<p style='color:" .((isset($options['mail_footer_text_color']) && $options['mail_footer_text_color'] != "") ? $options['mail_footer_text_color'] : "#a7a7a7")." !important;padding: 10px 0; font-size: 13px;'>".$options['mail_footer_text']."</p>";
-					}
-					$mail_content .= "</div>";
-				}
-				
-				if(isset($options[$admin_email_type.'_from']) && $options[$admin_email_type.'_from'] != "") {
-					if(isset($options['use_phpmailer']) && $options['use_phpmailer'] == "on"){
-						if(trim($options[$admin_email_type.'_from']) == "[useremail]") {
-							$from = $data['email'];
-						} else {
-							$from = $options[$admin_email_type.'_from'];
-						}
-					} else {
-						if(trim($options[$admin_email_type.'_from']) == "[useremail]") {
-							$from = "From: '" . $fromname . "' <" . $data['email'] . ">" . "\r\n";
-						} else {
-							$from = "From: '" . $fromname . "' <" . stripslashes($options[$admin_email_type.'_from']) . ">" . "\r\n";
-						}
-					}
-				}
-				
-				
-				if(isset($options['use_phpmailer']) && $options['use_phpmailer'] == "on"){
-					if(file_exists(ABSPATH . WPINC . '/PHPMailer/PHPMailer.php')){
-						$mail_to_send = new \PHPMailer\PHPMailer\PHPMailer();
-					}else{
-						$mail_to_send = new PHPMailer();
-					}
-					$mail_to_send->CharSet  = get_option('blog_charset');
-					$mail_to_send->FromName = $fromname;
-					$mail_to_send->From     = $from;
-					$mail_to_send->Subject  = wp_strip_all_tags($subject );
-					$mail_to_send->Body 	= $mail_content ;
-					if(!$mail_to_send->Body) {	
-						$mail_to_send->Body = $mail_to_send->FromName ." sent you this email";
-					}
-					if(count($attachments)){
-						foreach($attachments as $attachment){
-							$mail_to_send->AddAttachment($attachment);
-						}
-					}
-					$mail_to_send->AltBody = wp_strip_all_tags($content);
-					$mail_to_send->IsHTML(true);
-					$to_arr = explode(",", $to);
-					foreach($to_arr as $mail){
-						$mail_to_send->AddAddress($mail);
-					}
-					if ($mail_to_send->Send() ) {
-						$admin_error_types[$admin_email_type] = true;
-					} else {
-						$admin_error_types[$admin_email_type] = false;
-					}
-				} else {
-					$headers = "MIME-Version: 1.0\n" . $from . " Content-Type: text/html; charset=\"" . get_option('blog_charset') . "\"\n";
-					$admin_error_types[$admin_email_type] = wp_mail($to, $subject, $mail_content, $headers, $attachments);
-				}
-			}	
-		}	
-			/*Email to user*/
-		if(count($user_email_types)) {	
-			foreach($user_email_types as $user_email_type) {	
-				$from = "";
-				$fromname = "";
-				$subject = "";
-				$content = "";
-				$to = $data['email'];
-				if(isset($options[$user_email_type.'_subject']) && $options[$user_email_type.'_subject'] != "") {
-					$subject = self::translated_text($options[$user_email_type.'_subject'],$data['lang']);
-				}
-				if(isset($options[$user_email_type.'_fromname']) && $options[$user_email_type.'_fromname'] != "") {
-					$fromname = stripslashes(self::translated_text($options[$user_email_type.'_fromname'],$data['lang']));
-				}
-				if(isset($options[$user_email_type.'_content']) && $options[$user_email_type.'_content'] != "") {
-					$content = stripslashes(self::translated_text($options[$user_email_type.'_content'],$data['lang']));
-					$content = str_replace("[calendartitle]", $this->get_calendar_title($data['calendar_id']), $content);
-					$content = str_replace("[details]", $res_info, $content);
-					$content = str_replace("[siteurl]", $site_url, $content);
-					$content = str_replace("[form]", $form, $content);
-					$content = str_replace("[extras]", $extras, $content);
-					$content = str_replace("[totalprice]", $data['total_price'], $content);
-					$content = str_replace("[ID]", $data["id"], $content);
-					$mail_content = "<div class='wpdevart_email' style='text-align: center;color:".((isset($options['mail_color']) && $options['mail_color'] != "") ? $options['mail_color'] : "#5A5A5A")." !important;background-color:".((isset($options['mail_bg']) && $options['mail_bg'] != "") ? $options['mail_bg'] : "#e8e8f7")." !important;line-height: 1.5;font-size: 15px;'>";
-					if(isset($options['mail_header_img']) && $options['mail_header_img'] != ""){
-						$mail_content .= "<img src='".esc_url($options['mail_header_img'])."' style='max-width:670px;margin:20px auto 0;'>";
-					}
-					$mail_content .= "<div style='width: 670px;margin: 0 auto;padding: 15px;background-color:" .((isset($options['mail_content_bg']) && $options['mail_content_bg'] != "") ? $options['mail_content_bg'] : "#e8e8f7")." !important;'>".$content."</div>";
-					if(isset($options['mail_footer_text']) && $options['mail_footer_text'] != ""){
-						$mail_content .= "<p style='color:" .((isset($options['mail_footer_text_color']) && $options['mail_footer_text_color'] != "") ? $options['mail_footer_text_color'] : "#a7a7a7")." !important;padding: 10px 0; font-size: 13px;'>".$options['mail_footer_text']."</p>";
-					}
-					$mail_content .= "</div>";
-				}
-				if(isset($options[$user_email_type.'_from']) && $options[$user_email_type.'_from'] != "") {
-					if(isset($options['use_phpmailer']) && $options['use_phpmailer'] == "on"){
-						$from = $options[$user_email_type.'_from'];
-					} else {
-						$from = "From: '" . $fromname . "' <" . stripslashes($options[$user_email_type.'_from']) . ">" . "\r\n";
-					}
-				}
-				if(isset($options['use_phpmailer']) && $options['use_phpmailer'] == "on"){
-					if(file_exists(ABSPATH . WPINC . '/PHPMailer/PHPMailer.php')){
-						$mail_to_send = new \PHPMailer\PHPMailer\PHPMailer();
-					}else{
-						$mail_to_send = new PHPMailer();
-					}
-					$mail_to_send->CharSet = 'UTF-8';
-					$mail_to_send->FromName = $fromname;
-					$mail_to_send->From     = $from;
-					$mail_to_send->Subject  = wp_strip_all_tags($subject );
-					$mail_to_send->Body 	= $mail_content;
-					if(!$mail_to_send->Body) {	
-						$mail_to_send->Body = $mail_to_send->FromName ." sent you this email";
-					}
-					if(count($attachments)){
-						foreach($attachments as $attachment){
-							$mail_to_send->AddAttachment($attachment);
-						}
-					}
-					$mail_to_send->AltBody = wp_strip_all_tags($content);
-					$mail_to_send->IsHTML(true);
-					$to_arr = explode(",", $to);
-					foreach($to_arr as $mail){
-						$mail_to_send->AddAddress($mail);
-					}
-					if ($mail_to_send->Send() ) {
-						$user_error_types[$user_email_type] = true;
-					} else {
-						$user_error_types[$user_email_type] = false;
-					}
-				} else {
-					$headers = "MIME-Version: 1.0\n" . $from . " Content-Type: text/html; charset=\"" . get_option('blog_charset') . "\"\n";
-					$user_error_types[$user_email_type] = wp_mail($to, $subject, $mail_content, $headers, $attachments);
-				}
+		foreach($admin_email_types as $admin_email_type) {
+			$mail = $this->mail_parts($admin_email_type, $data, $options, $shortcodes + array("[moderatelink]" => $moderate_link));
+			$mail["to"] = isset($options[$admin_email_type.'_to']) ? stripslashes($options[$admin_email_type.'_to']) : "";
+			/* the guest is the one to answer, whatever the sender address is */
+			$mail["reply_to"] = self::first_email($data['email']);
+			$mail["attachments"] = $attachments;
+			$sent = $this->send_notification($mail, $data, $options);
+			if($sent !== null) {
+				$admin_error_types[$admin_email_type] = $sent;
 			}
-		}	
+		}
+		/*Email to user*/
+		foreach($user_email_types as $user_email_type) {
+			$mail = $this->mail_parts($user_email_type, $data, $options, $shortcodes);
+			$mail["to"] = $data['email'];
+			$mail["reply_to"] = "";
+			$mail["attachments"] = $attachments;
+			$sent = $this->send_notification($mail, $data, $options);
+			if($sent !== null) {
+				$user_error_types[$user_email_type] = $sent;
+			}
+		}
 		$result = array($admin_error_types,$user_error_types);
 		return 	$result;
 	}
 	
+	/*
+	 * Sends one notification. Developers can change it with the filter wpdevart_booking_mail (keys: type, to, from_email,
+	 * from_name, reply_to, subject, body, attachments), or return false to not send it; the result is then null.
+	 */
+	private function send_notification($mail, $data, $options) {
+		$mail = apply_filters('wpdevart_booking_mail', $mail, $data, $options);
+		if(!is_array($mail)) {
+			return null;
+		}
+		$mail["res_id"] = $data["id"];
+		return $this->deliver_mail($mail, $options);
+	}
+
+	/*
+	 * An e-mail to the guest that is not one of the notifications of the theme, for example payment instructions.
+	 * It has the sender and the layout of the theme. $content is HTML; [ID], [totalprice], [calendartitle] and [siteurl] are replaced.
+	 */
+	public function send_guest_mail($type, $booking, $options, $subject, $content) {
+		return $this->send_own_mail('notify_user_on_book', $type, $booking, $options, $subject, $content, $booking["email"], "");
+	}
+
+	/* The same for the owner of the site: to the address that gets the booking requests, else to the administrator. */
+	public function send_owner_mail($type, $booking, $options, $subject, $content) {
+		$to = isset($options['notify_admin_on_book_to']) ? trim(stripslashes($options['notify_admin_on_book_to'])) : "";
+		return $this->send_own_mail('notify_admin_on_book', $type, $booking, $options, $subject, $content, $to === "" ? get_option('admin_email') : $to, self::first_email($booking['email']));
+	}
+
+	private function send_own_mail($sender, $type, $booking, $options, $subject, $content, $to, $reply_to) {
+		$sender = $this->mail_parts($sender, $booking, $options, array());
+		$shortcodes = array("[ID]" => (int) $booking["id"], "[calendartitle]" => $this->get_calendar_title($booking['calendar_id']), "[siteurl]" => site_url(), "[totalprice]" => $booking['total_price']) + self::$guest_shortcodes;
+		$shortcodes = apply_filters('wpdevart_booking_mail_shortcodes', $shortcodes, $booking, $options);
+		foreach($shortcodes as $shortcode => $value) {
+			$content = str_replace($shortcode, (string) $value, $content);
+			$subject = str_replace($shortcode, wp_strip_all_tags((string) $value), $subject);
+		}
+		$mail = array(
+			"type" => $type,
+			"from_email" => $sender["from_email"],
+			"from_name" => $sender["from_name"],
+			"subject" => $subject,
+			"content" => $content,
+			"body" => $this->mail_layout($content, $options),
+			"to" => $to,
+			"reply_to" => $reply_to,
+			"attachments" => array()
+		);
+		return trim((string) $to) == "" ? null : $this->send_notification($mail, $booking, $options);
+	}
+
+	/* A test e-mail with the sender and the mail settings of a theme. Returns the result and the error message. */
+	public function send_test_mail($to, $options) {
+		$mail = $this->mail_parts('notify_user_on_book', array('email' => $to, 'lang' => ''), $options, array());
+		$site = wp_specialchars_decode(get_option('blogname'), ENT_QUOTES);
+		$mail["type"] = "test";
+		/* translators: %s: name of the site. */
+		$mail["subject"] = sprintf(__('Test e-mail from %s','booking-calendar'), $site);
+		/* translators: %s: name of the site. */
+		$mail["content"] = "<p>" . esc_html(sprintf(__('This is a test e-mail of the booking calendar on %s. If you can read it, the e-mails of your bookings can be sent with these settings.','booking-calendar'), $site)) . "</p>";
+		$mail["body"] = $this->mail_layout($mail["content"], $options);
+		$mail["to"] = $to;
+		$mail["reply_to"] = "";
+		$mail["attachments"] = array();
+		$sent = $this->deliver_mail($mail, $options);
+		return array($sent, $this->mail_error);
+	}
+
+	/* Subject, sender and content of one notification ($type is the prefix of its settings). */
+	private function mail_parts($type, $data, $options, $shortcodes) {
+		$mail = array("type" => $type, "from_email" => "", "from_name" => "", "subject" => "", "content" => "", "body" => "");
+		if(isset($options[$type.'_from']) && $options[$type.'_from'] != "") {
+			$mail["from_email"] = trim(stripslashes($options[$type.'_from']));
+			if($mail["from_email"] == "[useremail]") {
+				$mail["from_email"] = $data['email'];
+			}
+		}
+		if(isset($options[$type.'_fromname']) && $options[$type.'_fromname'] != "") {
+			$mail["from_name"] = stripslashes(self::translated_text($options[$type.'_fromname'],$data['lang']));
+		}
+		if(isset($options[$type.'_subject']) && $options[$type.'_subject'] != "") {
+			$mail["subject"] = self::translated_text($options[$type.'_subject'],$data['lang']);
+		}
+		if(isset($options[$type.'_content']) && $options[$type.'_content'] != "") {
+			$content = stripslashes(self::translated_text($options[$type.'_content'],$data['lang']));
+			foreach($shortcodes as $shortcode => $value) {
+				$content = str_replace($shortcode, (string) $value, $content);
+			}
+			if(count($shortcodes)) {
+				/* for example a link to the page of the booking (Extended) */
+				$content = (string) apply_filters('wpdevart_booking_mail_content', $content, $type, $data, $options);
+			}
+			$mail["content"] = $content;
+			$mail["body"] = $this->mail_layout($content, $options);
+		}
+		return $mail;
+	}
+
+	/* The mail content inside the box with the colors, image and footer from the theme. */
+	private function mail_layout($content, $options) {
+		$html = "<div class='wpdevart_email' style='text-align: center;color:".((isset($options['mail_color']) && $options['mail_color'] != "") ? $options['mail_color'] : "#5A5A5A")." !important;background-color:".((isset($options['mail_bg']) && $options['mail_bg'] != "") ? $options['mail_bg'] : "#e8e8f7")." !important;line-height: 1.5;font-size: 15px;'>";
+		if(isset($options['mail_header_img']) && $options['mail_header_img'] != ""){
+			$html .= "<img src='".esc_url($options['mail_header_img'])."' style='max-width:670px;margin:20px auto 0;'>";
+		}
+		$html .= "<div style='width: 670px;margin: 0 auto;padding: 15px;background-color:" .((isset($options['mail_content_bg']) && $options['mail_content_bg'] != "") ? $options['mail_content_bg'] : "#e8e8f7")." !important;'>".$content."</div>";
+		if(isset($options['mail_footer_text']) && $options['mail_footer_text'] != ""){
+			$html .= "<p style='color:" .((isset($options['mail_footer_text_color']) && $options['mail_footer_text_color'] != "") ? $options['mail_footer_text_color'] : "#a7a7a7")." !important;padding: 10px 0; font-size: 13px;'>".str_replace('Copyrightu00a9', 'Copyright &copy;', $options['mail_footer_text'])."</p>";
+		}
+		$html .= "</div>";
+		return $html;
+	}
+
+	/* Sends one mail and writes the result to the e-mail log. True if it was accepted for sending. */
+	private function deliver_mail($mail, $options) {
+		$this->mail_error = '';
+		add_action('wp_mail_failed', array($this, 'catch_mail_error'));
+		$sent = $this->transport_mail($mail, $options);
+		remove_action('wp_mail_failed', array($this, 'catch_mail_error'));
+		if(!$sent && $this->mail_error === '') {
+			$this->mail_error = __('The mail function of the site did not accept the e-mail.','booking-calendar');
+		}
+		wpdevart_bc_Mail_Log::add($mail, $sent, $this->mail_error);
+		return $sent;
+	}
+
+	public function catch_mail_error($error) {
+		if(is_wp_error($error)) {
+			$this->mail_error = $error->get_error_message();
+		}
+	}
+
+	/* Sends one mail with PHPMailer or wp_mail(), as chosen in the theme. */
+	private function transport_mail($mail, $options) {
+		$from_name = trim(str_replace(array("\r", "\n", '"', '<', '>'), '', $mail["from_name"]));
+		$from_email = trim(str_replace(array("\r", "\n"), '', $mail["from_email"]));
+		if(isset($options['use_phpmailer']) && $options['use_phpmailer'] == "on"){
+			if(file_exists(ABSPATH . WPINC . '/PHPMailer/PHPMailer.php')){
+				require_once ABSPATH . WPINC . '/PHPMailer/PHPMailer.php';
+				require_once ABSPATH . WPINC . '/PHPMailer/Exception.php';
+				$mail_to_send = new \PHPMailer\PHPMailer\PHPMailer();
+			}else{
+				require_once ABSPATH . WPINC . '/class-phpmailer.php';
+				$mail_to_send = new PHPMailer();
+			}
+			$mail_to_send->CharSet  = get_option('blog_charset');
+			$mail_to_send->FromName = $from_name;
+			$mail_to_send->From     = $from_email != "" ? $from_email : get_option('admin_email');
+			$mail_to_send->Subject  = wp_strip_all_tags($mail["subject"]);
+			$mail_to_send->Body 	= $mail["body"] != "" ? $mail["body"] : $from_name ." sent you this email";
+			$mail_to_send->AltBody = wp_strip_all_tags($mail["content"]);
+			$mail_to_send->IsHTML(true);
+			if($mail["reply_to"] != ""){
+				$mail_to_send->AddReplyTo($mail["reply_to"]);
+			}
+			foreach($mail["attachments"] as $attachment){
+				$mail_to_send->AddAttachment($attachment);
+			}
+			foreach(explode(",", $mail["to"]) as $address){
+				if(trim($address) != ""){
+					$mail_to_send->AddAddress(trim($address));
+				}
+			}
+			$sent = (bool) $mail_to_send->Send();
+			$this->mail_error = $sent ? '' : (string) $mail_to_send->ErrorInfo;
+			return $sent;
+		}
+		$headers = array("MIME-Version: 1.0", "Content-Type: text/html; charset=\"" . get_option('blog_charset') . "\"");
+		if($from_email != ""){
+			if($from_name == ""){
+				$from_name = trim(str_replace(array("\r", "\n", '"', '<', '>'), '', wp_specialchars_decode(get_option('blogname'), ENT_QUOTES)));
+			}
+			$headers[] = "From: " . $from_name . " <" . $from_email . ">";
+		}
+		if($mail["reply_to"] != ""){
+			$headers[] = "Reply-To: " . $mail["reply_to"];
+		}
+		return (bool) wp_mail($mail["to"], $mail["subject"], $mail["body"], $headers, $mail["attachments"]);
+	}
+
+	/* The first valid address of a field that can hold several addresses, '' if there is none. */
+	private static function first_email($emails) {
+		foreach(explode(",", (string) $emails) as $email){
+			if(is_email(trim($email))){
+				return trim($email);
+			}
+		}
+		return "";
+	}
+
 	private function get_calendar_title($cal_id) {
 		global $wpdb;
 		$title = $wpdb->get_var($wpdb->prepare('SELECT title FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id=%d', $cal_id));
@@ -1786,10 +2268,11 @@ class wpdevart_bc_Library {
 	private function get_form_data($form, $cal_id) {
 		global $wpdb;
 		if($form) {
-			$form_value = json_decode($form, true);
+			$form_value = json_decode((string) $form, true);
 			$form_id = $wpdb->get_var($wpdb->prepare('SELECT form_id FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id=%d', $cal_id));
 			$form_info = $wpdb->get_var($wpdb->prepare('SELECT data FROM ' . $wpdb->prefix . 'wpdevart_forms WHERE id=%d', $form_id));
-			$form_info = json_decode($form_info, true);
+			$form_info = json_decode((string) $form_info, true);
+			$form_info = is_array($form_info) ? $form_info : array(); /* the calendar or its form was deleted */
 			if(isset($form_info['apply']) || isset($form_info['save']))	{
 				array_shift($form_info);
 			}
@@ -1817,21 +2300,23 @@ class wpdevart_bc_Library {
 			$extra = $extra["extras"];
 		}
 		if($extra) {
-			$extras_value = json_decode($extra, true);
+			$extras_value = json_decode((string) $extra, true);
+			$extras_value = is_array($extras_value) ? $extras_value : array();
 			$extra_id = $wpdb->get_var($wpdb->prepare('SELECT extra_id FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id=%d', $cal_id));
 			$extra_info = $wpdb->get_var($wpdb->prepare('SELECT data FROM ' . $wpdb->prefix . 'wpdevart_extras WHERE id=%d', $extra_id));
-			$extra_info = $extra_info?json_decode($extra_info, true):array();
+			$extra_info = $extra_info?json_decode((string) $extra_info, true):array();
 			
 			if(isset($extra_info['apply']) || isset($extra_info['save']))	{
 				array_shift($extra_info);
 			}
+			$extra_info = wpdevart_bc_Extras::with_parts($extra_info, $extras_value);
 			foreach($extras_value as $key=>$extra_value) { 
 				if(isset($extra_info[$key])) {
 					$extras_value[$key]["group_label"] = $extra_info[$key]["label"];
 					if($extra_value['price_type'] == "percent") {
-						$extras_value[$key]["price"] = ($price*$extra_value['price_percent'])/100;
+						$extras_value[$key]["price"] = self::price_text((floatval($price)*floatval($extra_value['price_percent']))/100);
 					} else {
-						$extras_value[$key]["price"] = $extra_value['price_percent'];
+						$extras_value[$key]["price"] = self::price_text($extra_value['price_percent']);
 					}
 				}
 				else {

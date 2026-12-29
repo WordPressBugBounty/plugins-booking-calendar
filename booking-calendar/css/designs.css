@@ -1,0 +1,1036 @@
+/* Ready-made designs (Themes > Design). Loaded only on sites that use a design.
+   Every design is a set of colors and sizes; the rules below use them. */
+.booking_calendar_main_container.wpdevart-design{
+	--wbd-bg: #ffffff;
+	--wbd-text: #1c2733;
+	--wbd-muted: #5b6875;
+	--wbd-line: #e1e7ec;
+	--wbd-edge: #aab6c1;
+	--wbd-field: #ffffff;
+	--wbd-accent: #0b6e99;
+	--wbd-on-accent: #ffffff;
+	--wbd-soft: #e2f0f7;
+	--wbd-busy: #f3f5f7;
+	--wbd-hatch: #d3dae1;
+	--wbd-ok: #17693c;
+	--wbd-ok-bg: #e7f5ec;
+	--wbd-bad: #a92a20;
+	--wbd-bad-bg: #fcebe9;
+	--wbd-radius: 12px;
+	--wbd-cell: 8px;
+	--wbd-gap: 4px;
+	--wbd-pad: 18px;
+	--wbd-title-font: inherit;
+	--wbd-title-weight: 600;
+	--wbd-shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 6px 20px rgba(16, 24, 40, .06);
+	gap: 20px;
+	color: var(--wbd-text);
+}
+.booking_calendar_main_container.wpdevart-design.form_right{
+	align-items: flex-start;
+}
+
+/* the card of the calendar */
+.booking_calendar_main_container.wpdevart-design .booking_calendar_container{
+	background: var(--wbd-bg);
+	color: var(--wbd-text);
+	border: 1px solid var(--wbd-line);
+	border-radius: var(--wbd-radius);
+	box-shadow: var(--wbd-shadow);
+	padding: var(--wbd-pad);
+	box-sizing: border-box;
+}
+.booking_calendar_main_container.wpdevart-design .booking_calendar_container .wpdevart-load-overlay,
+.booking_calendar_main_container.wpdevart-design .booking_calendar_container .wpdevart-hours-overlay{
+	background: var(--wbd-bg);
+	opacity: .7;
+	border-radius: var(--wbd-radius);
+}
+.booking_calendar_main_container.wpdevart-design .booking_calendar_container .wpdevart-load-image .fa,
+.booking_calendar_main_container.wpdevart-design .wpdevart-hours-overlay .wpdevart-load-image .fa{
+	color: var(--wbd-accent);
+	font-size: 36px;
+}
+
+/* month and year */
+.booking_calendar_main_container.wpdevart-design .wpda-booking-calendar-head{
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	background: none;
+	border: 0;
+	padding: 0 0 14px;
+	color: var(--wbd-text);
+}
+.booking_calendar_main_container.wpdevart-design .wpda-previous,
+.booking_calendar_main_container.wpdevart-design .wpda-next{
+	display: block;
+	width: auto;
+	font-size: 14px;
+}
+.booking_calendar_main_container.wpdevart-design .wpda-previous a,
+.booking_calendar_main_container.wpdevart-design .wpda-next a,
+.booking_calendar_main_container.wpdevart-design .wpda-nav-disabled{
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 38px;
+	height: 38px;
+	padding: 0 12px;
+	box-sizing: border-box;
+	justify-content: center;
+	border: 1px solid var(--wbd-line) !important;
+	border-radius: var(--wbd-cell);
+	color: var(--wbd-text);
+	background: none;
+	box-shadow: none;
+}
+.booking_calendar_main_container.wpdevart-design .wpda-previous a *,
+.booking_calendar_main_container.wpdevart-design .wpda-next a *{
+	color: inherit;
+}
+.booking_calendar_main_container.wpdevart-design .wpda-previous a:hover,
+.booking_calendar_main_container.wpdevart-design .wpda-next a:hover{
+	border-color: var(--wbd-accent) !important;
+	color: var(--wbd-accent);
+}
+.booking_calendar_main_container.wpdevart-design .wpda-previous a > span:not(.wpda-month-name),
+.booking_calendar_main_container.wpdevart-design .wpda-next a > span:not(.wpda-month-name){
+	font-size: 0 !important;
+}
+.booking_calendar_main_container.wpdevart-design .wpda-previous a > span:not(.wpda-month-name):before,
+.booking_calendar_main_container.wpdevart-design .wpda-next a > span:not(.wpda-month-name):before{
+	content: "";
+	display: inline-block;
+	width: 7px;
+	height: 7px;
+	border: solid currentColor;
+	border-width: 0 0 2px 2px;
+	transform: rotate(45deg);
+}
+.booking_calendar_main_container.wpdevart-design .wpda-next a > span:not(.wpda-month-name):before{
+	border-width: 2px 2px 0 0;
+}
+.booking_calendar_main_container.wpdevart-design .current-date-info{
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	width: auto;
+	flex: 1;
+	font-family: var(--wbd-title-font);
+	font-weight: var(--wbd-title-weight);
+	font-size: 19px;
+	line-height: 1.3;
+}
+.booking_calendar_main_container.wpdevart-design .wpda-current-month{
+	order: 1;
+	margin: 0 6px 0 4px;
+}
+.booking_calendar_main_container.wpdevart-design .wpda-current-year{
+	order: 2;
+	margin-right: 4px;
+}
+.booking_calendar_main_container.wpdevart-design .current-date-info > *{
+	font-weight: inherit;
+	color: inherit;
+}
+.booking_calendar_main_container.wpdevart-design .current-date-info .next_year_info,
+.booking_calendar_main_container.wpdevart-design .current-date-info .wpda-nav-disabled:last-of-type{
+	order: 3;
+}
+.booking_calendar_main_container.wpdevart-design .current-date-info .wpdevart_link,
+.booking_calendar_main_container.wpdevart-design .current-date-info .wpda-nav-disabled{
+	min-width: 28px;
+	height: 28px;
+	padding: 0;
+	border: 0 !important;
+	border-radius: var(--wbd-cell);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	color: var(--wbd-muted);
+	font-weight: 400;
+	font-size: 16px;
+}
+.booking_calendar_main_container.wpdevart-design .current-date-info .wpdevart_link:hover{
+	color: var(--wbd-accent);
+	background: var(--wbd-soft);
+}
+.booking_calendar_main_container.wpdevart-design select.wpda-current-month{
+	color: var(--wbd-text);
+	background-color: var(--wbd-field);
+	border: 1px solid var(--wbd-line);
+	border-radius: var(--wbd-cell);
+	padding: 4px 8px;
+	font-size: 16px;
+	width: auto;
+	height: auto;
+}
+
+/* the days */
+.booking_calendar_main_container.wpdevart-design .wpdevart-calendar-container{
+	display: grid;
+	grid-template-columns: repeat(7, minmax(0, 1fr));
+	gap: var(--wbd-gap);
+	background: none;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-calendar-container:after{
+	display: none;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-calendar-container > div{
+	float: none;
+	width: auto;
+	border: 1px solid transparent;
+	border-radius: var(--wbd-cell);
+	background-color: transparent;
+	color: var(--wbd-text);
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-calendar-container > div:nth-child(7n+1),
+.booking_calendar_main_container.wpdevart-design .wpdevart-calendar-container > div:first-child{
+	border-left: 1px solid transparent;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-calendar-container > div.week-day-name{
+	border: 0;
+}
+.booking_calendar_main_container.wpdevart-design .week-day-name .wpda-day-header{
+	background: none;
+	padding: 4px 0 6px !important;
+}
+.booking_calendar_main_container.wpdevart-design:not(.wpdevart-responsive):not(.wpdevart-stay) .wpdevart-calendar-container > .week-day-name .wpda-day-header{
+	padding-left: 8px !important;
+	padding-right: 8px !important;
+	text-align: start;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-calendar-container > .week-day-name .wpda-day-number{
+	color: var(--wbd-muted);
+	font-size: 12px;
+	font-weight: 600;
+	letter-spacing: .02em;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-calendar-container > div:not(.week-day-name){
+	height: auto;
+	min-height: 66px;
+	padding: 6px 7px;
+	box-sizing: border-box;
+	line-height: 1.3;
+	cursor: default;
+	transition: border-color .15s, background-color .15s;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-calendar-container > div .wpda-day-header{
+	background: none;
+	color: inherit;
+	padding: 0;
+	font-size: 15px;
+	line-height: 1.35;
+}
+.booking_calendar_main_container.wpdevart-design .wpda-day-number{
+	font-weight: 600;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-day .day-availability{
+	font-size: 11px;
+	font-style: normal;
+	line-height: 1.3;
+	padding: 1px 0 0;
+	color: var(--wbd-muted);
+	position: relative;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-day .day-price{
+	font-size: 13px;
+	font-weight: 600;
+	line-height: 1.3;
+	padding: 1px 0 0;
+	color: var(--wbd-text);
+	position: relative;
+}
+/* js/booking.js looks that the texts fit; without the hyphens and broken words of some WordPress themes */
+.booking_calendar_main_container.wpdevart-design .wpdevart-day .day-availability,
+.booking_calendar_main_container.wpdevart-design .wpdevart-day .day-availability *,
+.booking_calendar_main_container.wpdevart-design .week-day-name .wpda-day-number,
+.booking_calendar_main_container.wpdevart-design .week-day-name .wpda-day-number *{
+	text-overflow: clip;
+	overflow-wrap: normal;
+	word-break: normal;
+	-webkit-hyphens: manual;
+	hyphens: manual;
+}
+/* a price is never split; if there is no room, the old price stands below the new one */
+.booking_calendar_main_container.wpdevart-design .wpdevart-day .day-price span{
+	white-space: nowrap;
+}
+.booking_calendar_main_container.wpdevart-design:not(.wpdevart-responsive) .wpdevart-day .day-price span{
+	display: inline-block;
+}
+.booking_calendar_main_container.wpdevart-design:not(.wpdevart-responsive) .wpdevart-day .day-price span.new-price{
+	margin-inline-end: 4px;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-day span.old-price{
+	color: var(--wbd-muted);
+	font-weight: 400;
+	margin-left: 0;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-day.past-month-day .wpda-day-number,
+.booking_calendar_main_container.wpdevart-design .wpdevart-day.next-month-day .wpda-day-number{
+	font-size: 12px;
+	font-weight: 500;
+	color: var(--wbd-muted);
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-day:not(.wpdevart-available):not(.selected) .wpda-day-number{
+	color: var(--wbd-muted);
+	font-weight: 500;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-day.current-day .wpda-day-number{
+	text-decoration: underline;
+	text-decoration-thickness: 2px;
+	text-underline-offset: 4px;
+	text-decoration-color: var(--wbd-accent);
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-calendar-container > div.wpdevart-available{
+	border-color: var(--wbd-line);
+	background-color: var(--wbd-bg);
+	cursor: pointer;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-calendar-container > div.wpdevart-available .wpda-day-header{
+	background: none;
+	color: var(--wbd-text);
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-calendar-container > div.wpdevart-available:hover{
+	border-color: var(--wbd-accent);
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-calendar-container > div.wpdevart-booked,
+.booking_calendar_main_container.wpdevart-design .wpdevart-calendar-container > div.wpdevart-unavailable{
+	background-color: var(--wbd-busy);
+	opacity: 1;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-calendar-container > div.wpdevart-booked .wpda-day-header,
+.booking_calendar_main_container.wpdevart-design .wpdevart-calendar-container > div.wpdevart-unavailable .wpda-day-header{
+	background: none;
+	color: var(--wbd-muted);
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-day.wpdevart-booked .wpda-day-number,
+.booking_calendar_main_container.wpdevart-design .wpdevart-day.wpdevart-unavailable .wpda-day-number{
+	color: var(--wbd-muted);
+	font-weight: 500;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-day.wpdevart-booked .wpda-day-number{
+	text-decoration: line-through;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-day.wpdevart-booked .day-price,
+.booking_calendar_main_container.wpdevart-design .wpdevart-day.wpdevart-unavailable .day-price{
+	color: var(--wbd-muted);
+	font-weight: 400;
+}
+/* booked days are hatched */
+.booking_calendar_main_container.wpdevart-design .wpdevart-day.wpdevart-booked,
+.booking_calendar_main_container.wpdevart-design .wpdevart-hour-item.wpdevart-hour-booked,
+.booking_calendar_main_container.wpdevart-design .wpdevart-legends-pending .legend-div{
+	background-image: repeating-linear-gradient(-45deg, transparent 0, transparent 6px, var(--wbd-hatch) 6px, var(--wbd-hatch) 7px);
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-calendar-container > div.past-day{
+	background-color: transparent;
+	background-image: none;
+	border-color: transparent;
+	opacity: .5 !important;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-calendar-container > div.past-day *{
+	color: var(--wbd-muted);
+}
+/* the chosen days */
+.booking_calendar_main_container.wpdevart-design .wpdevart-calendar-container > div.selected{
+	background-color: var(--wbd-accent);
+	background-image: none;
+	border-color: var(--wbd-accent);
+	box-shadow: none;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-calendar-container > div.selected .wpda-day-header{
+	background: none !important;
+	color: var(--wbd-on-accent) !important;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-calendar-container > div.selected .wpda-day-number,
+.booking_calendar_main_container.wpdevart-design .wpdevart-calendar-container > div.selected > .day-availability,
+.booking_calendar_main_container.wpdevart-design .wpdevart-calendar-container > div.selected > .day-availability *,
+.booking_calendar_main_container.wpdevart-design .wpdevart-calendar-container > div.selected > .day-price,
+.booking_calendar_main_container.wpdevart-design .wpdevart-calendar-container > div.selected > .day-price *{
+	color: var(--wbd-on-accent);
+	text-decoration-color: currentColor;
+}
+/* price for a night: the day after a booking is free from noon, the first booked day is free until noon */
+.booking_calendar_main_container.wpdevart-design[data-night="1"] .wpdevart-calendar-container > div .wpda-day-header,
+.booking_calendar_main_container.wpdevart-design[data-night="1"] .wpdevart-calendar-container > div.selected.checkin_night .wpda-day-header,
+.booking_calendar_main_container.wpdevart-design[data-night="1"] .wpdevart-calendar-container > div.selected.checkout_night .wpda-day-header{
+	background-color: transparent !important;
+}
+.booking_calendar_main_container.wpdevart-design[data-night="1"] .wpdevart-calendar-container > div .wpda-day-header:before,
+.booking_calendar_main_container.wpdevart-design[data-night="1"] .wpdevart-calendar-container > div .wpda-day-header:after{
+	display: none !important;
+}
+.booking_calendar_main_container.wpdevart-design[data-night="1"] .wpdevart-available + .wpdevart-day.wpdevart-booked{
+	background-image: none;
+	background-color: var(--wbd-bg);
+	border-color: var(--wbd-line);
+}
+.booking_calendar_main_container.wpdevart-design[data-night="1"] .wpdevart-available + .wpdevart-booked:not(.selected):not(.past-day):after,
+.booking_calendar_main_container.wpdevart-design[data-night="1"] .wpdevart-booked + .wpdevart-available:not(.selected):not(.past-day):before{
+	content: "";
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	border-radius: calc(var(--wbd-cell) - 1px);
+	background-color: var(--wbd-busy);
+	background-image: repeating-linear-gradient(-45deg, transparent 0, transparent 6px, var(--wbd-hatch) 6px, var(--wbd-hatch) 7px);
+	pointer-events: none;
+}
+.booking_calendar_main_container.wpdevart-design[data-night="1"] .wpdevart-available + .wpdevart-booked:not(.selected):not(.past-day):after{
+	clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+.booking_calendar_main_container.wpdevart-design[data-night="1"] .wpdevart-booked + .wpdevart-available:not(.selected):not(.past-day):before{
+	clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+.booking_calendar_main_container.wpdevart-design[data-night="1"] .wpdevart-available + .wpdevart-booked > *{
+	z-index: 1;
+}
+
+/* information about a day */
+.booking_calendar_main_container.wpdevart-design .day-user-info-container{
+	border: 1px solid var(--wbd-muted);
+	border-radius: 50%;
+	color: var(--wbd-muted);
+	font-size: 10px;
+	width: 14px;
+	height: 14px;
+	line-height: 12px;
+	margin: 2px 0 0 1px;
+}
+.booking_calendar_main_container.wpdevart-design .selected .day-user-info-container{
+	border-color: currentColor;
+	color: var(--wbd-on-accent);
+}
+.booking_calendar_main_container.wpdevart-design .day-user-info,
+.booking_calendar_main_container.wpdevart-design .booking_widget_day,
+.booking_calendar_main_container.wpdevart-design .wpdevart-day-hours{
+	background: var(--wbd-bg);
+	color: var(--wbd-text);
+	border: 1px solid var(--wbd-line);
+	border-radius: var(--wbd-cell);
+	box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+	min-height: 0;
+	padding: 10px 12px;
+	line-height: 1.45;
+	text-align: left;
+}
+.booking_calendar_main_container.wpdevart-design .day-user-info{
+	bottom: calc(100% + 6px);
+	max-width: 70vw;
+	width: 280px;
+}
+.booking_calendar_main_container.wpdevart-design .booking_widget_day .widget-day-user-info{
+	border-color: var(--wbd-line);
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-calendar-container .booking_widget_day *,
+.booking_calendar_main_container.wpdevart-design .wpdevart-calendar-container .wpdevart-day-hours *{
+	color: var(--wbd-text) !important;
+}
+
+/* legend */
+.booking_calendar_main_container.wpdevart-design .wpdevart-booking-legends{
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 18px;
+	margin-top: 14px;
+	color: var(--wbd-muted);
+	font-style: normal;
+	font-size: 13px;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-booking-legends:after{
+	display: none;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-booking-legends > div{
+	float: none;
+	margin: 0;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-booking-legends .legend-text{
+	display: flex;
+	align-items: center;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-booking-legends .legend-div{
+	width: 16px;
+	height: 16px;
+	box-sizing: border-box;
+	border: 1px solid var(--wbd-edge);
+	border-radius: min(var(--wbd-cell), 5px);
+	background-color: var(--wbd-bg);
+	margin-right: 7px;
+	opacity: 1;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-booking-legends .wpdevart-legends-pending .legend-div,
+.booking_calendar_main_container.wpdevart-design .wpdevart-booking-legends .wpdevart-legends-unavailable .legend-div{
+	background-color: var(--wbd-busy);
+	border-color: var(--wbd-hatch);
+}
+
+/* hours */
+.booking_calendar_main_container.wpdevart-design .wpdevart-hours-container{
+	border: 0;
+	border-top: 1px solid var(--wbd-line);
+	margin-top: 16px;
+	padding: 16px 0 0;
+	color: var(--wbd-text);
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-hours-container > .wpdevart-hours{
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+	gap: 8px;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-hours-container .wpdevart-hour-item{
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 2px;
+	width: auto;
+	height: auto;
+	min-height: 62px;
+	margin: 0;
+	padding: 8px 6px;
+	border: 1px solid var(--wbd-line);
+	border-radius: var(--wbd-cell);
+	background-color: var(--wbd-bg);
+	overflow-wrap: anywhere;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-hour-item *{
+	color: var(--wbd-muted);
+	font-style: normal;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-hours-container .wpdevart-hour span{
+	background: none;
+	color: var(--wbd-text);
+	font-size: 15px;
+	font-weight: 600;
+	padding: 0;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-hours-container .day-availability{
+	font-size: 12px;
+	line-height: 1.3;
+	padding: 0;
+	max-width: 100%;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-hours-container .wpdevart-hour-price{
+	position: static;
+	width: auto;
+	border: 0;
+	padding: 0;
+	background: none;
+	font-size: 13px;
+	font-weight: 600;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-hours-container .wpdevart-hour-price .new-price{
+	color: var(--wbd-text);
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-hour-item.wpdevart-hour-available:hover{
+	border-color: var(--wbd-accent);
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-hour-item.wpdevart-hour-booked,
+.booking_calendar_main_container.wpdevart-design .wpdevart-hour-item.wpdevart-hour-unavailable{
+	background-color: var(--wbd-busy);
+	cursor: default;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-hour-item.wpdevart-hour-booked .wpdevart-hour span,
+.booking_calendar_main_container.wpdevart-design .wpdevart-hour-item.wpdevart-hour-unavailable .wpdevart-hour span{
+	color: var(--wbd-muted);
+	font-weight: 500;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-hour-item.wpdevart-hour-booked .wpdevart-hour span{
+	text-decoration: line-through;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-hours-container .wpdevart-hour-item.hour_selected{
+	background-color: var(--wbd-accent);
+	background-image: none;
+	border-color: var(--wbd-accent);
+	box-shadow: none;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-hours-container .wpdevart-hour-item.hour_selected *{
+	background: none !important;
+	color: var(--wbd-on-accent) !important;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-day-hours .wpdevart-hour span,
+.booking_calendar_main_container.wpdevart-design .wpdevart-day-hours .wpdevart-day-hour-item{
+	background: none !important;
+	border: 0;
+}
+
+/* messages */
+.booking_calendar_main_container.wpdevart-design .booking_calendar_container .error_text_container,
+.booking_calendar_main_container.wpdevart-design .booking_calendar_container .successfully_text_container{
+	border: 0;
+	border-left: 4px solid var(--wbd-bad);
+	border-radius: var(--wbd-cell);
+	background: var(--wbd-bad-bg);
+	color: var(--wbd-bad);
+	padding: 12px 42px 12px 14px;
+	margin-bottom: 14px;
+	font-size: 15px;
+	line-height: 1.45;
+}
+.booking_calendar_main_container.wpdevart-design .booking_calendar_container .successfully_text_container{
+	border-left-color: var(--wbd-ok);
+	background: var(--wbd-ok-bg);
+	color: var(--wbd-ok);
+}
+.booking_calendar_main_container.wpdevart-design .booking_calendar_container .notice_text_close,
+.booking_calendar_main_container.wpdevart-design .booking_calendar_container .successfully_text_container .notice_text_close{
+	background: none;
+	color: inherit;
+	top: 11px;
+}
+
+/* the form */
+.booking_calendar_main_container.wpdevart-design .wpdevart-booking-form-container{
+	margin: 0 0 25px;
+	color: var(--wbd-text);
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-booking-form{
+	background: var(--wbd-bg);
+	border: 1px solid var(--wbd-line);
+	border-radius: var(--wbd-radius);
+	box-shadow: var(--wbd-shadow);
+	margin: 0;
+	padding: var(--wbd-pad);
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-booking-form form{
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: 20px 28px;
+	margin: 0;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-booking-form-container.one_col form,
+.booking_calendar_main_container.wpdevart-design.form_right .wpdevart-booking-form form,
+.booking_calendar_main_container.wpdevart-design.wpdevart-responsive .wpdevart-booking-form form{
+	grid-template-columns: minmax(0, 1fr);
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-booking-form form:after{
+	display: none;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-check-section,
+.booking_calendar_main_container.wpdevart-design .wpdevart-form-section{
+	float: none;
+	width: auto;
+	margin: 0;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-check-section:empty{
+	display: none;
+}
+.booking_calendar_main_container.wpdevart-design h4.form_title{
+	font-family: var(--wbd-title-font);
+	font-weight: var(--wbd-title-weight);
+	font-style: normal;
+	font-size: 18px;
+	line-height: 1.3;
+	color: var(--wbd-text);
+	margin: 0 0 12px !important;
+	padding: 0;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-booking-form .wpdevart-fild-item-container{
+	font-style: normal;
+	margin-bottom: 14px;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-booking-form .wpdevart-fild-item-container label{
+	color: var(--wbd-text);
+	font-size: 14px;
+	font-weight: 500;
+	margin-bottom: 5px;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-booking-form .wpdevart-fild-item-container label a{
+	color: var(--wbd-accent);
+	text-decoration: underline;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-booking-form .wpdevart-required{
+	color: var(--wbd-bad);
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-fild-item-container input[type="text"],
+.booking_calendar_main_container.wpdevart-design .wpdevart-fild-item-container select,
+.booking_calendar_main_container.wpdevart-design .wpdevart-fild-item-container textarea{
+	width: 100% !important;
+	max-width: 100%;
+	box-sizing: border-box;
+	padding: 10px 12px !important;
+	height: auto;
+	min-height: 44px;
+	border: 1px solid var(--wbd-edge) !important;
+	border-radius: var(--wbd-cell) !important;
+	background-color: var(--wbd-field) !important;
+	color: var(--wbd-text) !important;
+	font-size: 16px;
+	line-height: 1.35;
+	box-shadow: none;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-fild-item-container select:not([multiple]){
+	padding-right: 32px !important;
+}
+.rtl .booking_calendar_main_container.wpdevart-design .wpdevart-fild-item-container select:not([multiple]){
+	padding-right: 12px !important;
+	padding-left: 32px !important;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-fild-item-container textarea{
+	min-height: 96px;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-booking-form .wpdevart-fild-item-container input.datepicker{
+	padding-left: 40px !important;
+	background-size: 24px;
+	background-position: 8px center;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-fild-item-container input[type="text"]:focus,
+.booking_calendar_main_container.wpdevart-design .wpdevart-fild-item-container select:focus,
+.booking_calendar_main_container.wpdevart-design .wpdevart-fild-item-container textarea:focus,
+.booking_calendar_main_container.wpdevart-design .wpdevart-fild-item-container input[type="checkbox"]:focus{
+	outline: 0;
+	border-color: var(--wbd-accent) !important;
+	box-shadow: 0 0 0 3px var(--wbd-soft) !important;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-booking-form .wpdevart-fild-item-container input[type="checkbox"]{
+	background-color: var(--wbd-field);
+	border: 1px solid var(--wbd-edge);
+	vertical-align: middle;
+	margin: 0 6px 0 0;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-booking-form .wpdevart-fild-item-container input[type="checkbox"]:checked{
+	background-color: var(--wbd-accent);
+	border-color: var(--wbd-accent);
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-booking-form .wpdevart-fild-item-container input[type="checkbox"]:checked:after{
+	content: "";
+	left: 6px;
+	top: 2px;
+	width: 5px;
+	height: 10px;
+	border: solid var(--wbd-on-accent);
+	border-width: 0 2px 2px 0;
+	transform: rotate(45deg);
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-extra-checks label.wpdevart-extra-check{
+	font-weight: 400;
+	font-size: 15px;
+	margin: 0;
+	padding: 5px 0;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-extra-checks label.wpdevart-extra-check input[type="checkbox"]{
+	margin: 1px 0 0;
+}
+/* + and - buttons */
+.booking_calendar_main_container.wpdevart-design .wpdevart-fild-item-container select.wpdevart-stepper-list{
+	width: 1px !important;
+	min-height: 0;
+	padding: 0 !important;
+	border: 0 !important;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-stepper{
+	display: flex;
+	width: 100%;
+	background: var(--wbd-field);
+	color: var(--wbd-text);
+	border: 1px solid var(--wbd-edge);
+	border-radius: var(--wbd-cell);
+	overflow: hidden;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-stepper .wpdevart-step{
+	flex-basis: 48px;
+	min-height: 42px;
+	color: var(--wbd-accent);
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-stepper .wpdevart-step:hover{
+	background: var(--wbd-soft);
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-stepper .wpdevart-step[aria-disabled="true"]{
+	color: var(--wbd-muted);
+	background: none;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-stepper .wpdevart-step-value{
+	border-color: var(--wbd-line);
+	color: var(--wbd-text);
+	font-size: 16px;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-fild-item-container input[type="radio"]{
+	accent-color: var(--wbd-accent);
+}
+.booking_calendar_main_container.wpdevart-design button.wpdevart-submit,
+.booking_calendar_main_container.wpdevart-design .wpdevart_order button:not(.with_image){
+	background: var(--wbd-accent);
+	color: var(--wbd-on-accent);
+	border: 0 !important;
+	border-radius: var(--wbd-cell);
+	box-shadow: none;
+	font-size: 16px;
+	font-weight: 600;
+	line-height: 1.3;
+	padding: 13px 20px !important;
+	text-transform: none;
+	letter-spacing: 0;
+}
+.booking_calendar_main_container.wpdevart-design button.wpdevart-submit{
+	width: 100%;
+}
+.booking_calendar_main_container.wpdevart-design button.wpdevart-submit:hover,
+.booking_calendar_main_container.wpdevart-design button.wpdevart-submit:focus,
+.booking_calendar_main_container.wpdevart-design .wpdevart_order button:not(.with_image):hover,
+.booking_calendar_main_container.wpdevart-design .wpdevart_order button:not(.with_image):focus{
+	background: var(--wbd-accent);
+	color: var(--wbd-on-accent);
+	filter: brightness(.92);
+}
+.booking_calendar_main_container.wpdevart-design button.wpdevart-submit i{
+	top: 14px;
+	color: inherit;
+}
+.booking_calendar_main_container.wpdevart-design a:focus-visible,
+.booking_calendar_main_container.wpdevart-design button:focus-visible,
+.booking_calendar_main_container.wpdevart-design .wpdevart-day:focus-visible{
+	outline: 2px solid var(--wbd-accent) !important;
+	outline-offset: 2px;
+}
+
+/* what is booked and the price */
+.booking_calendar_main_container.wpdevart-design .wpdevart-reserv-info{
+	border-bottom: 1px solid var(--wbd-line);
+	margin-bottom: 18px;
+	padding-bottom: 16px;
+}
+.booking_calendar_main_container.wpdevart-design .check-info{
+	color: var(--wbd-text);
+	font-size: 15px;
+}
+.booking_calendar_main_container.wpdevart-design .reserv_info_row{
+	display: flex;
+	justify-content: space-between;
+	gap: 12px;
+	margin: 0;
+	padding: 5px 0;
+}
+.booking_calendar_main_container.wpdevart-design .reserv_info_row.wpdevart_none{
+	display: none;
+}
+.booking_calendar_main_container.wpdevart-design span.reserv_info_cell{
+	display: block;
+	width: auto;
+	font-weight: 400;
+	color: var(--wbd-muted);
+}
+.booking_calendar_main_container.wpdevart-design span.reserv_info_cell_value{
+	display: block;
+	width: auto;
+	max-width: 65%;
+	text-align: right;
+	font-weight: 500;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-extra-info.wpdevart-extra-0{
+	border-top: 1px solid var(--wbd-line);
+	margin-top: 6px;
+	padding-top: 11px;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-total-price.reserv_info_row{
+	background: var(--wbd-soft);
+	color: var(--wbd-text);
+	border-radius: var(--wbd-cell);
+	align-items: baseline;
+	margin-top: 10px;
+	padding: 12px 14px;
+	font-size: 16px;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-total-price .reserv_info_cell,
+.booking_calendar_main_container.wpdevart-design .wpdevart-total-price.reserv_info_row .reserv_info_cell_value{
+	color: var(--wbd-text);
+	font-weight: 700;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-total-price.reserv_info_row .reserv_info_cell_value{
+	font-size: 19px;
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart-total-price .sale_percent{
+	font-size: 14px;
+	color: var(--wbd-ok);
+	margin-right: 8px;
+}
+
+/* after booking */
+.booking_calendar_main_container.wpdevart-design .wpdevart_reservation_info,
+.booking_calendar_main_container.wpdevart-design .wpdevart_reservation_info > div:nth-child(odd){
+	background: none;
+}
+.booking_calendar_main_container.wpdevart-design .div-for-clear.res-item-container{
+	border-bottom: 1px solid var(--wbd-line);
+	padding: 9px 0;
+	font-size: 15px;
+}
+.booking_calendar_main_container.wpdevart-design .res-item-container .section-title{
+	color: var(--wbd-muted);
+	font-weight: 400;
+}
+.booking_calendar_main_container.wpdevart-design .res-item-container .res-item-value{
+	color: var(--wbd-text);
+}
+.booking_calendar_main_container.wpdevart-design .wpdevart_order_content{
+	background: var(--wbd-bg);
+	color: var(--wbd-text);
+	border-radius: var(--wbd-radius);
+}
+.booking_calendar_main_container.wpdevart-design .created_date{
+	color: var(--wbd-muted);
+	font-style: normal;
+}
+
+/* texts that do not fit in a day: js/booking.js measures them and sets these classes */
+.booking_calendar_main_container.wpdevart-design.wpdevart-short-days .week-day-name .wpda-day-number .week-day-screen,
+.booking_calendar_main_container.wpdevart-design.wpdevart-shortest-days .week-day-name .wpda-day-number .week-day-mobile{
+	display: none;
+}
+.booking_calendar_main_container.wpdevart-design.wpdevart-short-days:not(.wpdevart-shortest-days) .week-day-name .wpda-day-number .week-day-mobile,
+.booking_calendar_main_container.wpdevart-design.wpdevart-shortest-days .week-day-name .wpda-day-number .week-day-short{
+	display: block;
+}
+.booking_calendar_main_container.wpdevart-design.wpdevart-tight .wpdevart-calendar-container > div:not(.week-day-name){
+	padding: 6px 3px;
+	text-align: center;
+}
+.booking_calendar_main_container.wpdevart-design.wpdevart-tight:not(.wpdevart-responsive):not(.wpdevart-stay) .wpdevart-calendar-container > .week-day-name .wpda-day-header{
+	padding-left: 0 !important;
+	padding-right: 0 !important;
+	text-align: center;
+}
+.booking_calendar_main_container.wpdevart-design.wpdevart-tight .wpdevart-day .wpda-day-number{
+	float: none;
+}
+.booking_calendar_main_container.wpdevart-design.wpdevart-tight .wpdevart-day.past-month-day .wpda-day-number,
+.booking_calendar_main_container.wpdevart-design.wpdevart-tight .wpdevart-day.next-month-day .wpda-day-number{
+	white-space: normal;
+}
+.booking_calendar_main_container.wpdevart-design.wpdevart-tight .wpdevart-calendar-container > .wpdevart-day > .day-availability{
+	font-size: 10px;
+	line-height: 1.15;
+	letter-spacing: 0;
+	white-space: normal;
+	overflow-wrap: normal;
+	word-break: normal;
+	margin: 0 -2px;
+}
+.booking_calendar_main_container.wpdevart-design.wpdevart-tight .wpdevart-day .day-price{
+	font-size: 12px;
+}
+.booking_calendar_main_container.wpdevart-design.wpdevart-tight:not(.wpdevart-responsive) .wpdevart-day .day-price span.new-price{
+	margin-inline-end: 0;
+}
+.booking_calendar_main_container.wpdevart-design.wpdevart-tight:not(.wpdevart-responsive) .wpdevart-day .day-price span{
+	display: block;
+}
+.booking_calendar_main_container.wpdevart-design.wpdevart-tight .wpdevart-day .day-user-info-container{
+	position: absolute;
+	right: 2px;
+	top: 2px;
+	margin: 0;
+}
+/* a closed day is gray, the word is too long for a narrow day; screen readers still read it */
+.booking_calendar_main_container.wpdevart-design.wpdevart-tight .wpdevart-calendar-container > .wpdevart-day.wpdevart-unavailable > .day-availability,
+.booking_calendar_main_container.wpdevart-design.wpdevart-no-words .wpdevart-calendar-container > .wpdevart-day.wpdevart-booked > .day-availability,
+.booking_calendar_main_container.wpdevart-design.wpdevart-no-words .wpdevart-calendar-container > .wpdevart-day > .day-availability .day-av{
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+}
+
+/* narrow columns, phones and the widget */
+.booking_calendar_main_container.wpdevart-design.wpdevart-responsive{
+	--wbd-pad: 12px;
+	--wbd-gap: 3px;
+}
+.booking_calendar_main_container.wpdevart-design.wpdevart-responsive .wpda-booking-calendar-head{
+	padding: 0 0 10px;
+}
+.booking_calendar_main_container.wpdevart-design.wpdevart-responsive .wpda-previous a,
+.booking_calendar_main_container.wpdevart-design.wpdevart-responsive .wpda-next a{
+	padding: 0;
+}
+.booking_calendar_main_container.wpdevart-design.wpdevart-responsive .current-date-info{
+	width: auto;
+}
+.booking_calendar_main_container.wpdevart-design.wpdevart-responsive .wpdevart-calendar-container > div:not(.week-day-name){
+	min-height: 54px;
+	padding: 4px 3px;
+	text-align: center;
+}
+.booking_calendar_main_container.wpdevart-design.wpdevart-responsive .wpdevart-day .wpda-day-number{
+	float: none;
+}
+.booking_calendar_main_container.wpdevart-design.wpdevart-responsive .wpdevart-day.past-month-day .wpda-day-number,
+.booking_calendar_main_container.wpdevart-design.wpdevart-responsive .wpdevart-day.next-month-day .wpda-day-number{
+	font-size: 11px;
+	white-space: normal;
+}
+.booking_calendar_main_container.wpdevart-design.wpdevart-responsive .wpdevart-calendar-container > .wpdevart-day > .day-availability{
+	font-size: 9px;
+	letter-spacing: 0;
+	margin: 0 -3px;
+	padding: 1px 0 0;
+}
+/* a closed day is gray, the word is too long for a narrow day; screen readers still read it */
+.booking_calendar_main_container.wpdevart-design.wpdevart-responsive .wpdevart-calendar-container > .wpdevart-day.wpdevart-unavailable > .day-availability{
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+}
+/* a price that is longer than the day, for example in a currency with many digits */
+.booking_calendar_main_container.wpdevart-design.wpdevart-small-price .wpdevart-day .day-price,
+.booking_calendar_main_container.wpdevart-design.wpdevart-small-price.wpdevart-responsive .wpdevart-day .day-price{
+	font-size: 10px;
+	margin: 0 -2px;
+}
+.booking_calendar_main_container.wpdevart-design.wpdevart-small-price.wpdevart-responsive .wpdevart-day .day-price{
+	font-size: 9px;
+	letter-spacing: -.2px;
+	margin: 0 -3px;
+}
+.booking_calendar_main_container.wpdevart-design.wpdevart-small-price .wpdevart-day .day-price span{
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+/* the list of months below the year */
+.booking_calendar_main_container.wpdevart-design.wpdevart-responsive .current-date-info select.wpda-current-month{
+	order: 4;
+	flex: 1 0 100%;
+	min-width: 0;
+	margin: 4px 0 0;
+}
+.booking_calendar_main_container.wpdevart-design.wpdevart-responsive .wpdevart-day .day-price{
+	font-size: 11px;
+	padding: 1px 0 0;
+}
+.booking_calendar_main_container.wpdevart-design.wpdevart-responsive .wpdevart-day .day-user-info-container{
+	position: absolute;
+	right: 2px;
+	top: 2px;
+	margin: 0;
+}
+.booking_calendar_main_container.wpdevart-design.booking_widget.show_day_info_on_hover .wpdevart-calendar-container > div:not(.week-day-name){
+	height: auto !important;
+	min-height: 38px;
+}
+@media screen and (max-width: 767px){
+	.booking_calendar_main_container.wpdevart-design.form_right{
+		align-items: stretch;
+	}
+	.booking_calendar_main_container.wpdevart-design .wpdevart-booking-form-container{
+		margin: 0 0 25px;
+	}
+	.booking_calendar_main_container.wpdevart-design .wpdevart-booking-form form{
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+@media (prefers-reduced-motion: reduce){
+	.booking_calendar_main_container.wpdevart-design .wpdevart-calendar-container > div:not(.week-day-name){
+		transition: none;
+	}
+}

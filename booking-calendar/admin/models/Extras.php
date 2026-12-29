@@ -60,9 +60,10 @@ class wpdevart_bc_ModelExtras {
     return $rows;
   }
 
-  public function get_extra_rows($id) {
+  /* $any: also the extras of another user (for a calendar that uses them) */
+  public function get_extra_rows($id, $any = false) {
     global $wpdb;
-    if ($this->no_access) {
+    if ($this->no_access && !$any) {
       $row = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_extras WHERE id=%d AND user_id=%d', $id, $this->user_id));
     } else {
       $row = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_extras WHERE id=%d', $id));

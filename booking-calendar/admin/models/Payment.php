@@ -38,10 +38,10 @@ class wpdevart_bc_ModelPayments {
 	public function get_form_data($form, $cal_id) {
 		global $wpdb;
 		if ($form) {
-			$form_value = json_decode($form, true);
+			$form_value = json_decode((string) $form, true);
 			$form_id = $wpdb->get_var($wpdb->prepare('SELECT form_id FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id=%d', $cal_id));
 			$form_info = $wpdb->get_var($wpdb->prepare('SELECT data FROM ' . $wpdb->prefix . 'wpdevart_forms WHERE id=%d', $form_id));
-			$form_info = json_decode($form_info, true);
+			$form_info = json_decode((string) $form_info, true);
 			if (isset($form_info['apply']) || isset($form_info['save'])) {
 				array_shift($form_info);
 			}
@@ -68,20 +68,21 @@ class wpdevart_bc_ModelPayments {
 			$extra = $extra["extras"];
 		}
 		if ($extra) {
-			$extras_value = json_decode($extra, true);
+			$extras_value = json_decode((string) $extra, true);
 			$extra_id = $wpdb->get_var($wpdb->prepare('SELECT extra_id FROM ' . $wpdb->prefix . 'wpdevart_calendars WHERE id=%d', $cal_id));
 			$extra_info = $wpdb->get_var($wpdb->prepare('SELECT data FROM ' . $wpdb->prefix . 'wpdevart_extras WHERE id=%d', $extra_id));
-			$extra_info = json_decode($extra_info, true);
+			$extra_info = json_decode((string) $extra_info, true);
 			if (isset($extra_info['apply']) || isset($extra_info['save'])) {
 				array_shift($extra_info);
 			}
+			$extra_info = wpdevart_bc_Extras::with_parts($extra_info, $extras_value);
 			foreach ($extras_value as $key => $extra_value) {
 				if (isset($extra_info[$key])) {
 					$extras_value[$key]["group_label"] = $extra_info[$key]["label"];
 					if ($extra_value['price_type'] == "percent") {
-						$extras_value[$key]["price"] = ($price * $extra_value['price_percent']) / 100;
+						$extras_value[$key]["price"] = wpdevart_bc_Library::price_text((floatval($price) * floatval($extra_value['price_percent'])) / 100);
 					} else {
-						$extras_value[$key]["price"] = $extra_value['price_percent'];
+						$extras_value[$key]["price"] = wpdevart_bc_Library::price_text($extra_value['price_percent']);
 					}
 				} else {
 					$extras_value[$key]["group_label"] = "";

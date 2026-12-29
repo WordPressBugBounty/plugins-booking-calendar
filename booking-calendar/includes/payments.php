@@ -48,7 +48,7 @@ class WpdevartPayments{
 		
 		
 		$total_price = (isset($this->res["total_price"]))? $this->res["total_price"] : 0;
-		$tax = (isset($this->options["tax"]))? $this->options["tax"] : 0;
+		$tax = (isset($this->options["tax"]))? wpdevart_bc_Library::number($this->options["tax"]) : 0;
 		
 		$user = (is_user_logged_in()) ? get_current_user_id() : 0;
 		$url_paypal = ($sandbox == "sandbox") ? 'https://www.sandbox.paypal.com/webscr?' : 'https://www.paypal.com/cgi-bin/webscr?';

@@ -61,45 +61,39 @@ var wpdevart_elements = {
 	}
 };
 
+/* payment status of a reservation: a select instead of the text */
 function quick_edit(el,id) {
-	var options_pay_in_cash = ["pending","completed","partially","canceled","refunded"];
-	var options = ["pending","completed","partially","canceled","failed","refunded","fraud"];
-	if(jQuery("#id_"+id+" .payment_status.paypal").length && jQuery("#id_"+id+" .payment_status.paypal").text().trim() != ""){
-		var value = jQuery("#id_"+id+" .payment_status.paypal").text();
-		var select = "<select name='payment_status_"+id+"' id='payment_status_"+id+"'>";
-		for(var i=0; i< options.length; i++){
-			selected = "";
-			if(options[i] == value)
-				selected = "selected='selected'";
-			select += "<option value='" + options[i] + "' " + selected + ">" + wpdevart_titleCase(options[i]) + "</option>";
+	var all_options = {
+		pay_in_cash: ["pending","completed","partially","canceled","refunded"],
+		bank_transfer: ["pending","completed","partially","canceled","refunded"],
+		paypal: ["pending","completed","partially","canceled","failed","refunded","fraud"],
+		stripe: ["pending","completed","partially","canceled","failed","refunded"]
+	};
+	jQuery.each(all_options, function(type, options){
+		var cell = jQuery("#id_"+id+" .payment_status."+type),
+			value = cell.text().trim();
+		if(!cell.length || value == "" || cell.find("select").length) {
+			return;
 		}
-		select += "</select>";
-		jQuery("#id_"+id+" .payment_status.paypal").html(select);
+		var select = jQuery("<select>").attr({name: "payment_status_"+id, id: "payment_status_"+id});
+		if(jQuery.inArray(value, options) === -1) {
+			options.unshift(value);
+		}
+		jQuery.each(options, function(i, option){
+			select.append(jQuery("<option>").val(option).text(wpdevart_titleCase(option)).prop("selected", option == value));
+		});
+		cell.data("status", value).empty().append(select);
 		jQuery(el).css("display","none");
 		jQuery(el).next().css("display","inline-block");
 		jQuery(el).next().next().css("display","inline-block");
-	}
-	if(jQuery("#id_"+id+" .payment_status.pay_in_cash").length && jQuery("#id_"+id+" .payment_status.pay_in_cash").text().trim() != ""){
-		var value = jQuery("#id_"+id+" .payment_status.pay_in_cash").text();
-		var select = "<select name='payment_status_"+id+"' id='payment_status_"+id+"'>";
-		for(var i=0; i< options_pay_in_cash.length; i++){
-			selected = "";
-			if(options_pay_in_cash[i] == value)
-				selected = "selected='selected'";
-			select += "<option value='" + options_pay_in_cash[i] + "' " + selected + ">" + wpdevart_titleCase(options_pay_in_cash[i]) + "</option>";
-		}
-		select += "</select>";
-		jQuery("#id_"+id+" .payment_status.pay_in_cash").html(select);
-		jQuery(el).css("display","none");
-		jQuery(el).next().css("display","inline-block");
-		jQuery(el).next().next().css("display","inline-block");
-	}
+	});
 	return false;
 }
 function cancel_edit(el,id) {
-	if(jQuery("#payment_status_"+id).length){
-		var option = jQuery("#payment_status_"+id).val();
-		jQuery("#id_"+id+" .payment_status").html(option);
+	var select = jQuery("#payment_status_"+id);
+	if(select.length){
+		var cell = select.closest(".payment_status");
+		cell.text(cell.data("status"));
 		jQuery(el).css("display","none");
 		jQuery(el).next().css("display","none");
 		jQuery(el).prev().css("display","inline-block");
@@ -108,19 +102,22 @@ function cancel_edit(el,id) {
 }
 
 function quick_update(el,id) {
-	if(jQuery("#payment_status_"+id).length){
+	var select = jQuery("#payment_status_"+id);
+	if(select.length){
+		var status = select.val();
 		jQuery(el).next().addClass("is-active");
-		var res_data = [];
-		res_data = jQuery("#payment_status_"+id).val();
-		/*res_data = JSON.stringify(res_data);*/
 		jQuery.post(wpdevart_admin.ajaxUrl, {
 				action: 'wpdevart_quick_update',
-				wpdevart_data:res_data,
+				wpdevart_data: status,
 				wpdevart_id: id,
 				wpdevart_nonce: wpdevart_admin.ajaxNonce
-			}, function (data) {
-				jQuery(el).next().removeClass("is-active");
+			}, function () {
+				select.closest(".payment_status").data("status", status);
 				cancel_edit(jQuery(".cancel_" + id)[0],id);
+			}).fail(function () {
+				alert(wpdevart_admin.send_error);
+			}).always(function () {
+				jQuery(el).next().removeClass("is-active");
 			});
 	}
 	return false;
@@ -135,15 +132,31 @@ function wpdevart_set_value(id,value) {
 }
 
 function wpdevart_form_submit(event, form_id) {
-  if (jQuery("#"+form_id)) {
-    jQuery("#"+form_id).submit();
-  }
-  if (event.preventDefault) {
+  var form = jQuery("#"+form_id),
+      task = String(form.find("#task").val() || "");
+  if (event && event.preventDefault) {
     event.preventDefault();
   }
-  else {
-    event.returnValue = false;
+  /* buttons for several items: at least one has to be checked */
+  if (/_selected$/.test(task) && !form.find(".check_for_action:checked").length) {
+    alert(wpdevart_admin.select_items);
+    form.find("#task").val("");
+    return;
   }
+  if (/^delete/.test(task) && !confirm(wpdevart_admin.confirm_delete)) {
+    form.find("#task,#cur_id").val("");
+    return;
+  }
+  form.submit();
+}
+/* A setting of another edition was clicked: the message names the edition. */
+function wpdevart_pro_message(el) {
+	var label = jQuery(el).hasClass("pro_feature") ? jQuery(el) : jQuery(el).find(".pro_feature").first();
+	if(!label.length) {
+		label = jQuery(el).closest(".wpdevart-fild-item-container,.wpdevart-design-card").find(".pro_feature").first();
+	}
+	alert(wpdevart_admin.upgrade.replace("%s", /extended/i.test(label.text()) ? "Extended" : "Pro"));
+	jQuery(el).blur();
 }
 
 
@@ -209,7 +222,7 @@ function for_month_view(){
 }
 
 function add_default(el,arg){
-	var hours_default = ["00:00-01:00","01:00-02:00","02:00-03:00","03:00-04:00","04:00-05:00","05:00-06:00","06:00-07:00","07:00-08:00","08:00-09:00","09:00-10:00","10:00-11:00","11:00-12:00","12:00-13:00","13:00-14:00","14:00-15:00","15:00-16:00","16:00-17:00","17:00-18:00","18:00-19:00","19:00-20:00","20:00-21:00","21:00-22:00","22:00-23:00","23:00-00:00"];
+	var hours_default = ["00:00-01:00","01:00-02:00","02:00-03:00","03:00-04:00","04:00-05:00","05:00-06:00","06:00-07:00","07:00-08:00","08:00-09:00","09:00-10:00","10:00-11:00","11:00-12:00","12:00-13:00","13:00-14:00","14:00-15:00","15:00-16:00","16:00-17:00","17:00-18:00","18:00-19:00","19:00-20:00","20:00-21:00","21:00-22:00","22:00-23:00","23:00-24:00"];
 	var hour_items = "";
 	if(!jQuery(el).parent().find(".hours_default").length) {
 		for(var i = 0; i < hours_default.length; i++) {
@@ -225,10 +238,10 @@ function add_hour(el,arg){
 	jQuery(el).parent().append(hour_item);
 }
 
-function add_conditions(el,arg,placeholder){
+function add_conditions(el,arg,placeholder,placeholder_value){
 	if(!jQuery(el).hasClass("pro-field")){
 		var conditions = "<div class='conditions_element div-for-clear'> <input type='text' class='short_input' value='' name='"+arg+"[count][]' placeholder='"+placeholder+"'> <select name='"+arg+"[type][]'>"+
-		"<option value='percent' selected='selected'>Percent</option><option value='price'>Price</option></select><input type='text' class='short_input' value='' name='"+arg+"[percent][]' placeholder='"+wpdevart_admin.price+"'><span class='delete_hour_item'><i class='fa fa-close'></i></span> </div>";
+		"<option value='percent' selected='selected'>"+wpdevart_admin.percent+"</option><option value='price'>"+wpdevart_admin.price+"</option></select><input type='text' class='short_input' value='' name='"+arg+"[percent][]' placeholder='"+(placeholder_value || wpdevart_admin.percent)+"'><span class='delete_hour_item'><i class='fa fa-close'></i></span> </div>";
 		
 		jQuery(el).parent().append(conditions);
 	}
@@ -240,11 +253,15 @@ function content_required(button_action,el){
 	jQuery("#notify_admin_on_book, #notify_admin_on_approved, #notify_user_on_book, #notify_user_on_approved, #notify_user_canceled,#notify_user_deleted").each(function(){
 		if(jQuery(this).is(":checked")){
 			var textarea_id = jQuery(this).closest(".wpdevart-item-container").next().next().find("textarea").attr("id");
-			if(tinymce.get( textarea_id)!=null)
+			if(!textarea_id) {
+				return;
+			}
+			/* the visual editor can be turned off in the user profile */
+			if(typeof tinymce != "undefined" && tinymce.get( textarea_id)!=null)
 				tinymce.get( textarea_id).save();				
-			if(jQuery('#'+textarea_id).val() == "")  {
+			if(String(jQuery('#'+textarea_id).val()).trim() == "")  {
 				required = false;
-				alert("Email content fields are required");
+				alert(wpdevart_admin.content_required);
 				return false;
 			}
 		}
@@ -279,6 +296,9 @@ jQuery( document ).ready(function() {
 	/*
 	*EXTRA
 	*/
+	function request_failed() {
+		alert(wpdevart_admin.send_error);
+	}
 	var extra_count = 0;
 	$("body").on( "click", "#add_extra_field", function(e){
 		e.preventDefault();
@@ -290,6 +310,7 @@ jQuery( document ).ready(function() {
             wpdevart_form_nonce: wpdevart_admin.ajaxNonce
         }, function (data) {
             $('#new_extra_fields').append(data);
+        }).fail(request_failed).always(function () {
 			$('#add_extra_field').removeClass("is-busy");
         });
 		e.stopPropagation();
@@ -304,7 +325,7 @@ jQuery( document ).ready(function() {
         });
 		var all_pages = jQuery('input[name="all_pages"]:checked').length ? 1 : 0;
 		dataFilters = JSON.stringify(dataFilters);
-		window.location = wpdevart_admin.ajaxUrl + "?action=wpdevart_export&wpdevart_nonce=" + wpdevart_admin.ajaxNonce + "&calendar_id=" + jQuery('input[name="calendar_id"]').val() + "&wpdevart_page=" + jQuery('input[name="wpdevart_page"]').val() + "&reserv_period_start=" + jQuery('input[name="reserv_period_start"]').val()+ "&reserv_period_end=" + jQuery('input[name="reserv_period_end"]').val() + "&wpdevart_serch=" + jQuery('input[name="wpdevart_serch"]').val() + "&all_pages=" + all_pages + "&reserv_status=" + dataFilters;
+		window.location = wpdevart_admin.ajaxUrl + "?action=wpdevart_export&wpdevart_nonce=" + wpdevart_admin.ajaxNonce + "&calendar_id=" + jQuery('input[name="calendar_id"]').val() + "&wpdevart_page=" + jQuery('input[name="wpdevart_page"]').val() + "&reserv_period_start=" + encodeURIComponent(jQuery('input[name="reserv_period_start"]').val() || "") + "&reserv_period_end=" + encodeURIComponent(jQuery('input[name="reserv_period_end"]').val() || "") + "&wpdevart_serch=" + encodeURIComponent(jQuery('input[name="wpdevart_serch"]').val() || "") + "&all_pages=" + all_pages + "&reserv_status=" + encodeURIComponent(dataFilters);
 		
 		return false;
 	});
@@ -317,7 +338,6 @@ jQuery( document ).ready(function() {
 		e.preventDefault();
 		$(this).addClass("wait");
 		var this_add = $(this);
-		console.log(extra_count);
 		var field_item = $(this).parent().next().find(".wpdevart-extra-item-container");
         $.post(wpdevart_admin.ajaxUrl, {
             action: 'wpdevart_add_extra_field_item',
@@ -327,6 +347,7 @@ jQuery( document ).ready(function() {
             wpdevart_form_nonce: wpdevart_admin.ajaxNonce
         }, function (data) {
             field_item.append(data);
+        }).fail(request_failed).always(function () {
 			this_add.removeClass("wait");
         });
 		e.stopPropagation();
@@ -352,6 +373,7 @@ jQuery( document ).ready(function() {
 				wpdevart_form_nonce: wpdevart_admin.ajaxNonce
 			}, function (data) {
 				$('#new_fieds').append(data);
+			}).fail(request_failed).always(function () {
 				$('#add_field').removeClass("is-busy");
 			});
 			e.stopPropagation();
@@ -376,8 +398,44 @@ jQuery( document ).ready(function() {
 		$(this).parent().remove();
 	});
 	
+	/* lists of two numbers: price by number of people, cancellation rules */
+	$("body").on( "click",".wpdevart-pair-delete:not(.pro-field)", function(){
+		var line = $(this).closest(".wpdevart-pair-line");
+		/* the last line is only emptied, so there is always a line to copy */
+		if(line.siblings(".wpdevart-pair-line").length) {
+			line.remove();
+		} else {
+			line.find("input").val("");
+		}
+		$("#people_price").trigger("change");
+	});
+	$("body").on( "click",".wpdevart-pair-add:not(.pro-field)", function(){
+		var line = $(this).prevAll(".wpdevart-pair-line").first().clone();
+		line.find("input").val("");
+		$(this).before(line);
+		line.find("input").first().trigger("focus");
+	});
+	$("body").on( "keydown",".wpdevart-pair-delete,.wpdevart-pair-add", function(e){
+		if(e.key === "Enter" || e.key === " ") {
+			e.preventDefault();
+			$(this).trigger("click");
+		}
+	});
+	/* settings that are only used when a select is not "off" */
+	$.each({
+		people_price: ["people_price_for", "people_prices"],
+		deposit: ["deposit_value", "deposit_full", "balance_days", "balance_subject", "balance_text"]
+	}, function(id, settings){
+		$("#" + id).on("change", function(){
+			var used = $(this).val() !== "off";
+			$.each(settings, function(i, setting){
+				$("#wpdevart_wrap_" + setting).closest(".wpdevart-item-container").toggle(used);
+			});
+		}).trigger("change");
+	});
+	
 	$("body").on( "keyup",".form_label",function(){
-		jQuery(this).closest(".wpdevart-item-parent-container").find(".section-title-txt").html(jQuery(this).val());
+		jQuery(this).closest(".wpdevart-item-parent-container").find(".section-title-txt").text(jQuery(this).val());
 	});
 	$("body").on( "change",".form_req",function(el){
 		if(jQuery(this).is(":checked")){
@@ -391,35 +449,50 @@ jQuery( document ).ready(function() {
 	/*
 	*Reservations
 	*/
-	/*form tab*/
-	if(typeof(localStorage.currentTab) !== "undefined") {
-		var current_item_tab = localStorage.currentTab;
-		$("#resrv_action_filters .wpdevart_tab").removeClass("show");
-		$("#resrv_action_filters .wpdevart_container").removeClass("show");
-		$('#resrv_action_filters #' + current_item_tab).addClass("show");
-		$('#resrv_action_filters #' + current_item_tab + '_container').show();
-	}	   
-	$("#resrv_action_filters .wpdevart_tab").click(function(){
-		if(typeof(Storage) !== "undefined") {
-			localStorage.currentTab = $(this).attr("id");
+	/* opens the tab that was open last time, if it still exists */
+	function open_last_tab(container, key) {
+		var tab = "";
+		try {
+			tab = localStorage.getItem(key);
+		} catch(error) {}
+		if(!tab || !$(container).find("[id='" + tab + "']").length || !$(container).find("[id='" + tab + "_container']").length) {
+			return;
 		}
+		$(container + " .wpdevart_tab").removeClass("show");
+		$(container + " .wpdevart_container").removeClass("show").hide();
+		$(container).find("[id='" + tab + "']").addClass("show");
+		$(container).find("[id='" + tab + "_container']").show();
+	}
+	function remember_tab(key, tab) {
+		try {
+			localStorage.setItem(key, tab);
+		} catch(error) {}
+	}
+	/*form tab*/
+	open_last_tab("#resrv_action_filters", "currentTab");
+	$("#resrv_action_filters .wpdevart_tab").click(function(){
+		remember_tab("currentTab", $(this).attr("id"));
 		$("#resrv_action_filters .wpdevart_tab").removeClass("show");
 		$("#resrv_action_filters .wpdevart_container").removeClass("show").hide();
 		$("#resrv_action_filters #" + $(this).attr("id") + "_container").show();
 		$(this).addClass("show");
 	});
+	/* Themes > Design: the settings that belong to a design */
+	function show_design_settings() {
+		var design = $("#wpdevart_themes input[name='design']:checked").val() || "",
+			css = $("#custom_css_enabled").prop("checked") && String($("#custom_css").val() || "").trim() != "";
+		$("#wpdevart_themes .wpdevart-with-design").toggle(design != "");
+		$("#wpdevart_themes .wpdevart-with-css").toggle(design != "" && css);
+		$("#wpdevart_themes .wpdevart-design-card").each(function(){
+			$(this).toggleClass("selected", $(this).find("input").prop("checked"));
+		});
+	}
+	$("#wpdevart_themes").on("change input", "input[name='design'],#custom_css_enabled,#custom_css", show_design_settings);
+	show_design_settings();
 	/*Theme tab*/
-	if(typeof(localStorage.currentThemeTab) !== "undefined") {
-		var current_item_tab = localStorage.currentThemeTab;
-		$("#wpdevart_themes .wpdevart_tab").removeClass("show");
-		$("#wpdevart_themes .wpdevart_container").removeClass("show");
-		$('#wpdevart_themes #' + current_item_tab).addClass("show");
-		$('#wpdevart_themes #' + current_item_tab + '_container').addClass("show");
-	}	   
+	open_last_tab("#wpdevart_themes", "currentThemeTab");
 	$("#wpdevart_themes .wpdevart_tab").click(function(){
-		if(typeof(Storage) !== "undefined") {
-			localStorage.currentThemeTab = $(this).attr("id");
-		}
+		remember_tab("currentThemeTab", $(this).attr("id"));
 		$("#wpdevart_themes .wpdevart_tab").removeClass("show");
 		$("#wpdevart_themes .wpdevart_container").removeClass("show").hide();
 		$("#wpdevart_themes #" + $(this).attr("id") + "_container").show();
@@ -441,12 +514,12 @@ jQuery( document ).ready(function() {
 	  if (jQuery(this).hasClass("show")) { 
 		jQuery(".wpdevart-reservations-table").removeClass("show");  
 		jQuery(this).removeClass("show");
-		jQuery(this).html("Show all details");
+		jQuery(this).text(wpdevart_admin.show_details);
 	  }
 	  else {
 		jQuery(".wpdevart-reservations-table").addClass("show");  
 		jQuery(this).addClass("show");
-		jQuery(this).html("Hide all details");
+		jQuery(this).text(wpdevart_admin.hide_details);
 	  }
 	});
 
@@ -457,25 +530,19 @@ jQuery( document ).ready(function() {
 	});
 		/*PRO*/
 	$('body').on("click", ".pro-field", function(e){
-		var proText = $(this).closest(".wpdevart-fild-item-container").length ? $(this).closest(".wpdevart-fild-item-container").find(".pro_feature").html() : $(this).closest("#form_field_type").find(".pro_feature").html()
-		alert("If you want to use this feature upgrade to Booking calendar " + proText);
-		$(this).blur(); 
+		wpdevart_pro_message(this);
 		e.preventDefault();
 		e.stopPropagation();
 		return false;
 	});
 	$('body').on("click", ".pro-field .wp-picker-container", function(e){
-		var proText = $(this).closest(".wpdevart-fild-item-container").length ? $(this).closest(".wpdevart-fild-item-container").find(".pro_feature").html() : $(this).closest("#form_field_type").find(".pro_feature").html()
-		alert("If you want to use this feature upgrade to Booking calendar " + proText);
-		$(this).blur(); 
+		wpdevart_pro_message(this);
 		e.preventDefault();
 		e.stopPropagation();
 		return false;
 	});
 	$('.pro-field').closest(".wp-picker-container").click(function(){
-		var proText = $(this).closest(".wpdevart-fild-item-container").length ? $(this).closest(".wpdevart-fild-item-container").find(".pro_feature").html() : $(this).closest("#form_field_type").find(".pro_feature").html()
-		alert("If you want to use this feature upgrade to Booking calendar " + proText);
-		$(this).blur();
+		wpdevart_pro_message(this);
 		return false;
 	});
 	
@@ -497,7 +564,6 @@ jQuery( document ).ready(function() {
 	$( "#wpdevart_forms .wpdevart-item-section-cont,#wpdevart_extras .wpdevart-item-section-cont, ul.wpdevart-extra-item-container" ).sortable({
       placeholder: "ui-state-highlight"
     });
-    $( "#wpdevart_forms .wpdevart-item-section-cont,#wpdevart_extras .wpdevart-item-section-cont, ul.wpdevart-extra-item-container" ).disableSelection();
 });
 jQuery( document ).ajaxComplete(function( event, xhr, settings ) {
   for_month_view();

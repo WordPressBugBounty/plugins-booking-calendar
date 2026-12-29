@@ -14,22 +14,17 @@ class wpdevart_bc_admin_menu{
     /*############  Create menu function ################*/
 	
 	public function create_menu(){
-		if ( get_option( 'wpdevart_permissions' ) !== false ) {
-			$permissions = get_option( 'wpdevart_permissions' );
-			$permissions = json_decode($permissions,true);
-		}
-		$wpdevart_pages = array('calendar_page','reservation_page','form_page','extra_page','theme_page','global_settings_page');
-		foreach($wpdevart_pages as $wpdevart_page) {
-			if(!isset($permissions[$wpdevart_page])){
-				$permissions[$wpdevart_page] = "publish_pages";
-			}
+		$permissions = array();
+		foreach(array('calendar_page','reservation_page','form_page','extra_page','theme_page','global_settings_page') as $wpdevart_page) {
+			$permissions[$wpdevart_page] = wpdevart_bc_Library::get_capability($wpdevart_page);
 		}
 		global $wpdb;
 		global $submenu;
 		$count = 0;
-		$version = get_option("wpdevart_booking_version");
-		if ($version) {
-			$count = $wpdb->get_var('SELECT COUNT(*) FROM ' . $wpdb->prefix . 'wpdevart_reservations WHERE is_new=1');
+		if (get_option("wpdevart_booking_version_new") && !get_option("wpdevart_booking_uninstalled") && current_user_can($permissions['reservation_page'])) {
+			/* a user who can not edit other users' calendars sees the number of the own calendars */
+			$own = wpdevart_bc_Library::own_reservations_condition();
+			$count = (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . $wpdb->prefix . 'wpdevart_reservations WHERE is_new=1 AND calendar_id IN (SELECT id FROM ' . $wpdb->prefix . 'wpdevart_calendars)' . ($own !== '' ? ' AND ' . $own : '')); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $own holds only int-cast calendar ids.
 		}
         $count_res = $count > 0 ? ' <span class="update-plugins count-' . $count . '"><span class="resrvation-count">' . $count . '</span></span>' : '';	
 		
@@ -39,7 +34,9 @@ class wpdevart_bc_admin_menu{
 		$page_forms = add_submenu_page( 'wpdevart-calendars', 'Forms', 'Forms', $permissions['form_page'], 'wpdevart-forms', array($this, 'admin_functions'));
 		$page_extra = add_submenu_page( 'wpdevart-calendars', 'Extras', 'Extras', $permissions['extra_page'], 'wpdevart-extras', array($this, 'admin_functions'));
 		$page_themes = add_submenu_page( 'wpdevart-calendars', 'Themes', 'Themes', $permissions['theme_page'], 'wpdevart-themes', array($this, 'admin_functions'));
+		$page_sync = add_submenu_page( 'wpdevart-calendars', __('Calendar Sync','booking-calendar'), __('Calendar Sync','booking-calendar'), $permissions['calendar_page'], 'wpdevart-sync', array($this, 'admin_functions'));
 		$page_global = add_submenu_page( 'wpdevart-calendars', 'Global Settings', 'Global Settings', $permissions['global_settings_page'], 'wpdevart-global-settings', array($this, 'admin_functions'));
+		$page_mail_log = add_submenu_page( 'wpdevart-calendars', __('E-mail log','booking-calendar'), __('E-mail log','booking-calendar'), $permissions['global_settings_page'], 'wpdevart-mail-log', array($this, 'admin_functions'));
 		$page_manage = add_submenu_page( 'wpdevart-calendars', 'User Permissions', 'User Permissions', 'manage_options', 'wpdevart-user-permissions', array($this, 'admin_functions'));
 		$page_uninstall = add_submenu_page( 'wpdevart-calendars', 'Uninstall'  , 'Uninstall', 'manage_options', 'wpdevart-booking-uninstall', array($this, 'uninstall_booking'));
 		$page_featured = add_submenu_page( 'wpdevart-calendars', 'Featured plugins', 'Featured plugins', 'manage_options', 'wpdevart-booking-featured-plugins', array($this, 'featured_plugins'));
@@ -50,7 +47,9 @@ class wpdevart_bc_admin_menu{
 		add_action('admin_print_styles-' .$page_bookings, array($this,'calendar_requeried_scripts'));	
 		add_action('admin_print_styles-' .$page_reservation, array($this,'menu_requeried_scripts'));	
 		add_action('admin_print_styles-' .$page_themes, array($this,'menu_requeried_scripts'));
+		add_action('admin_print_styles-' .$page_sync, array($this,'menu_requeried_scripts'));
 		add_action('admin_print_styles-' .$page_global, array($this,'menu_requeried_scripts'));
+		add_action('admin_print_styles-' .$page_mail_log, array($this,'menu_requeried_scripts'));
 		add_action('admin_print_styles-' .$page_manage, array($this,'menu_requeried_scripts'));
 		add_action('admin_print_styles-' .$page_uninstall, array($this,'menu_requeried_scripts'));
 		add_action('admin_print_styles-' .$page_forms, array($this,'menu_requeried_scripts'));
@@ -60,8 +59,12 @@ class wpdevart_bc_admin_menu{
 		add_action('admin_print_styles-' .$page_hire_expert, array($this,'hire_expert_scripts'));		
 		if(isset($submenu['wpdevart-calendars'])){			
 			add_submenu_page( 'wpdevart-calendars', "Support or Any Ideas?", "<span style='color:#00ff66' >Support or Any Ideas?</span>", 'manage_options',"wpdevart_booking_calendar_any_idea",array($this, 'any_ideas'),155);
-			$count_pages = count($submenu['wpdevart-calendars'])-1;
-			$submenu['wpdevart-calendars'][$count_pages][2]=wpdevart_booking_support_url;
+			/* only administrators have this item: it opens the support page, all other items keep their address */
+			foreach ($submenu['wpdevart-calendars'] as $key => $item) {
+				if (isset($item[2]) && $item[2] === 'wpdevart_booking_calendar_any_idea') {
+					$submenu['wpdevart-calendars'][$key][2] = wpdevart_booking_support_url;
+				}
+			}
 		}
 	}
 	public function any_ideas(){
@@ -102,19 +105,37 @@ class wpdevart_bc_admin_menu{
 			'number_availability' => __("Number Availabile",'booking-calendar'),
 			'h_info' => __("Hour Information",'booking-calendar'),
 			'date' => __("Date",'booking-calendar')
-		) );
+		) + self::admin_texts() );
 		wp_enqueue_script( WPDEVART_PLUGIN_PREFIX.'-admin-script' );
 		wp_register_script( 'wpdevart-booking-script', WPDEVART_URL.'js/booking.js', array("jquery"),WPDEVART_VERSION, false);
 		wp_localize_script( 'wpdevart-booking-script', WPDEVART_PLUGIN_PREFIX, array(
 			'ajaxUrl'         => admin_url( 'admin-ajax.php' ),
 			'ajaxNonce'       => wp_create_nonce( 'wpdevart_ajax_nonce' ),
 			'required' => __("is required.",'booking-calendar'),
+			'confirm_email' => __("do not match.",'booking-calendar'),
+			'file_size' => __(" The file size is too large!",'booking-calendar'),
+			'file_type' => __(" The file type not allowed!",'booking-calendar'),
 			'emailValid' => __("Enter the valid email address.",'booking-calendar'),
+			'send_error' => __("Sorry, something went wrong. Please try again.",'booking-calendar'),
 			'date' => __("Date",'booking-calendar'),
 			'hour' => __("Hour",'booking-calendar')
 		) );
 		wp_enqueue_script( 'wpdevart-booking-script' );
 		if (function_exists('add_thickbox')) add_thickbox();
+	}
+	/* Texts used by both admin scripts */
+	private static function admin_texts(){
+		return array(
+			'percent' => __("Percent",'booking-calendar'),
+			'confirm_delete' => __("Delete? This can not be undone.",'booking-calendar'),
+			'select_items' => __("Please select at least one item.",'booking-calendar'),
+			'show_details' => __("Show all details",'booking-calendar'),
+			'hide_details' => __("Hide all details",'booking-calendar'),
+			'content_required' => __("Please fill in the content of the enabled emails.",'booking-calendar'),
+			'send_error' => __("Sorry, something went wrong. Please try again.",'booking-calendar'),
+			/* translators: %s: name of the edition, Pro or Extended. */
+			'upgrade' => __('This feature is available in the %s version of Booking Calendar.','booking-calendar')
+		);
 	}
 	public function calendar_requeried_scripts(){
 		wp_enqueue_style('wpdevart-font-awesome', WPDEVART_URL . 'css/font-awesome/font-awesome.css',array(),WPDEVART_VERSION);
@@ -132,7 +153,12 @@ class wpdevart_bc_admin_menu{
 			'unavailable' => __("Unavailable",'booking-calendar'),
 			'number_availability' => __("Number Availabile",'booking-calendar'),
 			'h_info' => __("Hour Information",'booking-calendar'),
-		) );
+			'set_availability' => __("Set days availability",'booking-calendar'),
+			'different' => __("Different values",'booking-calendar'),
+			'keep' => __("Every day keeps its own value",'booking-calendar'),
+			'keep_hours' => __("The chosen days have different hours. Every day keeps its own.",'booking-calendar'),
+			'confirm_days' => __("Delete the price, the availability and the information of the chosen days?",'booking-calendar'),
+		) + self::admin_texts() );
 		wp_enqueue_script( WPDEVART_PLUGIN_PREFIX.'-admin-calendar' );
 	}	
 			
@@ -337,11 +363,11 @@ class wpdevart_bc_admin_menu{
 
     public function featured_themes() {
         $themes_array = array(
-            'tistore' => array(
-                'image_url' => WPDEVART_URL.'css/images/featured_themes/tistore.jpg',
-                'site_url' => 'https://wpdevart.com/tistore-best-ecommerce-theme-for-wordpress/',
-                'title' => 'TiStore',
-                'description' => 'TiStore is one of the best eCommerce WordPress themes that is fully integrated with WooCommerce.',
+            'newspaper' => array(
+                'image_url' => WPDEVART_URL.'css/images/featured_themes/newspaper.jpg',
+                'site_url' => 'https://wpdevart.com/wordpress-newspaper-theme/',
+                'title' => 'Newspaper',
+                'description' => 'Newspaper WDA is for publishers who want to create a professional and beautiful news website',
             ),
             'megastore' => array(
                 'image_url' => WPDEVART_URL.'css/images/featured_themes/megastore.jpg',
@@ -361,11 +387,11 @@ class wpdevart_bc_admin_menu{
                 'title' => 'Cake Shop',
                 'description' => 'WordPress Cake Shop is a multi-purpose WooCommerce-ready theme.',
             ),
-            'flowershop' => array(
-                'image_url' => WPDEVART_URL.'css/images/featured_themes/flowershop.jpg',
-                'site_url' => 'https://wpdevart.com/wordpress-flower-shop-theme/',
-                'title' => 'Flower Shop',
-                'description' => 'WordPress Flower Shop is a responsive and WooCommerce-ready theme developed by our team.',
+            'fitness-and-gym' => array(
+                'image_url' => WPDEVART_URL.'css/images/featured_themes/fitness-and-gym.jpg',
+                'site_url' => 'https://wpdevart.com/wordpress-fitness-gym-theme/',
+                'title' => 'Fitness & Gym',
+                'description' => 'Fitness & Gym is a dynamic, modern, and visually striking theme designed for fitness businesses.',
             ),
             'coffeeshop' => array(
                 'image_url' => WPDEVART_URL.'css/images/featured_themes/coffeeshop.jpg',
@@ -379,17 +405,17 @@ class wpdevart_bc_admin_menu{
                 'title' => 'Wedding Planner',
                 'description' => 'Wedding Planner is a responsive WordPress theme that is fully integrated with WooCommerce.',
             ),
-            'Amberd' => array(
-                'image_url' => WPDEVART_URL.'css/images/featured_themes/Amberd.jpg',
-                'site_url' => 'https://wpdevart.com/amberd-wordpress-online-store-theme/',
-                'title' => 'AmBerd',
-                'description' => 'AmBerd has all the necessary features and functionality to create a beautiful WordPress website.',
+            'tistore' => array(
+                'image_url' => WPDEVART_URL.'css/images/featured_themes/tistore.jpg',
+                'site_url' => 'https://wpdevart.com/tistore-best-ecommerce-theme-for-wordpress/',
+                'title' => 'TiStore',
+                'description' => 'TiStore is one of the best eCommerce WordPress themes that is fully integrated with WooCommerce.',
             ),
-            'bookshop' => array(
-                'image_url' => WPDEVART_URL.'css/images/featured_themes/bookshop.jpg',
-                'site_url' => 'https://wpdevart.com/wordpress-book-shop-theme/',
-                'title' => 'Book Shop',
-                'description' => 'The Book Shop WordPress theme is a fresh and well-designed theme for creating bookstores or book blogs.',
+            'authorwriter' => array(
+                'image_url' => WPDEVART_URL.'css/images/featured_themes/author-writer.jpg',
+                'site_url' => 'https://wpdevart.com/wordpress-author-writer-theme/',
+                'title' => 'Author: Writer',
+                'description' => 'It offers a modern design with features designed for showcasing books, author profiles, book sales, etc.',
             ),
             'ecommercemodernstore' => array(
                 'image_url' => WPDEVART_URL.'css/images/featured_themes/ecommercemodernstore.jpg',
@@ -429,7 +455,7 @@ class wpdevart_bc_admin_menu{
             ),
             'clothing' => array(
                 'image_url' => WPDEVART_URL.'css/images/featured_themes/clothing.jpg',
-                'site_url' => 'https://wpdevart.com/tistore-best-ecommerce-theme-for-wordpress/',
+                'site_url' => 'https://wpdevart.com/wordpress-clothing-theme/',
                 'title' => 'Clothing',
                 'description' => 'The Clothing WordPress theme is one of the best responsive eCommerce themes available for WordPress.',
             ),
@@ -440,7 +466,7 @@ class wpdevart_bc_admin_menu{
         $html .= '<div class="div-container">';
         foreach ($themes_array as $theme) {
             $html .= '<div class="theme" data-slug="tistore"><div class="theme-img">';                
-            $html .= ' <img src="'.esc_url($theme['image_url']).'" alt="' . esc_attr($theme['title']) . '">';
+            $html .= ' <img src="'.esc_url(add_query_arg('ver', WPDEVART_VERSION, $theme['image_url'])).'" alt="' . esc_attr($theme['title']) . '">';
             $html .= '</div>';
             $html .= '<div class="theme-description">' . esc_html($theme['description']) . '</div>';
             $html .= '<div class="theme-name-container">'; 
@@ -464,14 +490,26 @@ class wpdevart_bc_admin_menu{
 	public function uninstall_booking() {
 		global $wpdb;
 		if(isset( $_POST['uninstall_booking_data'] )   && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['uninstall_booking_data'] ) ), 'uninstall_booking')){
-			$wpdb->query("DROP TABLE `" . $wpdb->prefix . "wpdevart_calendars`"); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange -- explicit uninstall (manage_options page, nonce checked above) drops this plugin's own tables.
-			$wpdb->query("DROP TABLE `" . $wpdb->prefix . "wpdevart_dates`"); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange -- explicit uninstall (manage_options page, nonce checked above) drops this plugin's own tables.
-			$wpdb->query("DROP TABLE `" . $wpdb->prefix . "wpdevart_forms`"); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange -- explicit uninstall (manage_options page, nonce checked above) drops this plugin's own tables.
-			$wpdb->query("DROP TABLE `" . $wpdb->prefix . "wpdevart_extras`"); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange -- explicit uninstall (manage_options page, nonce checked above) drops this plugin's own tables.
-			$wpdb->query("DROP TABLE `" . $wpdb->prefix . "wpdevart_themes`"); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange -- explicit uninstall (manage_options page, nonce checked above) drops this plugin's own tables.
-			$wpdb->query("DROP TABLE `" . $wpdb->prefix . "wpdevart_reservations`"); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange -- explicit uninstall (manage_options page, nonce checked above) drops this plugin's own tables.
-			$wpdb->query("DROP TABLE `" . $wpdb->prefix . "wpdevart_payments`"); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange -- explicit uninstall (manage_options page, nonce checked above) drops this plugin's own tables.
+			$wpdb->query("DROP TABLE IF EXISTS `" . $wpdb->prefix . "wpdevart_calendars`"); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange -- explicit uninstall (manage_options page, nonce checked above) drops this plugin's own tables.
+			$wpdb->query("DROP TABLE IF EXISTS `" . $wpdb->prefix . "wpdevart_dates`"); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange -- explicit uninstall (manage_options page, nonce checked above) drops this plugin's own tables.
+			$wpdb->query("DROP TABLE IF EXISTS `" . $wpdb->prefix . "wpdevart_forms`"); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange -- explicit uninstall (manage_options page, nonce checked above) drops this plugin's own tables.
+			$wpdb->query("DROP TABLE IF EXISTS `" . $wpdb->prefix . "wpdevart_extras`"); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange -- explicit uninstall (manage_options page, nonce checked above) drops this plugin's own tables.
+			$wpdb->query("DROP TABLE IF EXISTS `" . $wpdb->prefix . "wpdevart_themes`"); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange -- explicit uninstall (manage_options page, nonce checked above) drops this plugin's own tables.
+			$wpdb->query("DROP TABLE IF EXISTS `" . $wpdb->prefix . "wpdevart_reservations`"); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange -- explicit uninstall (manage_options page, nonce checked above) drops this plugin's own tables.
+			$wpdb->query("DROP TABLE IF EXISTS `" . $wpdb->prefix . "wpdevart_payments`"); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange -- explicit uninstall (manage_options page, nonce checked above) drops this plugin's own tables.
+			$wpdb->query("DROP TABLE IF EXISTS `" . $wpdb->prefix . "wpdevart_mail_log`"); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange -- explicit uninstall (manage_options page, nonce checked above) drops this plugin's own tables.
+			$wpdb->query("DROP TABLE IF EXISTS `" . $wpdb->prefix . "wpdevart_transactions`"); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange -- explicit uninstall (manage_options page, nonce checked above) drops this plugin's own tables.
+			foreach(array('wpdevart_ical_feeds', 'wpdevart_ical_events', 'wpdevart_ical_log') as $table) {
+				$wpdb->query("DROP TABLE IF EXISTS `" . $wpdb->prefix . $table . "`"); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- explicit uninstall (manage_options page, nonce checked above) drops this plugin's own tables; the names are fixed.
+			}
+			do_action('wpdevart_booking_uninstall');
+			delete_option("wpdevart_booking_schema");
+			delete_option(wpdevart_bc_Designs::OPTION);
 			delete_option("wpdevart_booking_version");
+			delete_option("wpdevart_booking_version_new");
+			/* the tables are not created again until the plugin is activated again */
+			update_option("wpdevart_booking_uninstalled", 1);
+			$plugin_file = plugin_basename(WPDEVART_PLUGIN_DIR . 'booking_calendar.php');
 			?>
 			<div id="message" class="updated fade">
 			  <p><?php esc_html_e('The following Database Tables successfully deleted:','booking-calendar'); ?></p>
@@ -482,10 +520,15 @@ class wpdevart_bc_admin_menu{
 			  <p><?php echo esc_html($wpdb->prefix); ?>wpdevart_themes,</p>
 			  <p><?php echo esc_html($wpdb->prefix); ?>wpdevart_reservations,</p>
 			  <p><?php echo esc_html($wpdb->prefix); ?>wpdevart_payments,</p>
+			  <p><?php echo esc_html($wpdb->prefix); ?>wpdevart_mail_log,</p>
+			  <p><?php echo esc_html($wpdb->prefix); ?>wpdevart_transactions,</p>
+			  <p><?php echo esc_html($wpdb->prefix); ?>wpdevart_ical_feeds,</p>
+			  <p><?php echo esc_html($wpdb->prefix); ?>wpdevart_ical_events,</p>
+			  <p><?php echo esc_html($wpdb->prefix); ?>wpdevart_ical_log,</p>
 			</div>
 			<div class="wrap">
 			  <h1><?php esc_html_e('Uninstall Booking Calendar','booking-calendar'); ?></h1>
-			  <p><strong><a href="<?php echo esc_url(wp_nonce_url('plugins.php?action=deactivate&amp;plugin=booking-calendar-pro/booking_calendar.php', 'deactivate-plugin_booking-calendar-pro/booking_calendar.php')); ?>"><?php esc_html_e('Click Here','booking-calendar'); ?></a><?php esc_html_e(' To Finish the Uninstallation','booking-calendar'); ?></strong></p>
+			  <p><strong><a href="<?php echo esc_url(wp_nonce_url(admin_url('plugins.php?action=deactivate&plugin=' . rawurlencode($plugin_file)), 'deactivate-plugin_' . $plugin_file)); ?>"><?php esc_html_e('Click Here','booking-calendar'); ?></a><?php esc_html_e(' To Finish the Uninstallation','booking-calendar'); ?></strong></p>
 			</div>
 		  <?php
 			return;
@@ -499,12 +542,12 @@ class wpdevart_bc_admin_menu{
 					<h1><?php esc_html_e('Uninstall Booking calendar','booking-calendar'); ?></h1>
 				</div>
 				<p><?php esc_html_e('Deactivating Booking calendar plugin does not remove any data that may have been created. To completely remove this plugin, you can uninstall it here.','booking-calendar'); ?></p>
-				<p style="color: #7052fb;"><strong><?php esc_html_e('WARNING:','booking-calendar'); ?></strong><?php esc_html_e('Once uninstalled, this can\'t be undone. You should use a Database Backup plugin of WordPress to back up all the data first.','booking-calendar'); ?></p>
-				<p style="color: #7052fb"><strong><?php esc_html_e('The following Database Tables will be deleted:','booking-calendar'); ?></strong></p>
+				<p style="color: #d63638;"><strong><?php esc_html_e('WARNING:','booking-calendar'); ?></strong> <?php esc_html_e('Once uninstalled, this can\'t be undone. You should use a Database Backup plugin of WordPress to back up all the data first.','booking-calendar'); ?></p>
+				<p><strong><?php esc_html_e('The following Database Tables will be deleted:','booking-calendar'); ?></strong></p>
 				<table class="widefat">
 				  <thead>
 					<tr>
-					  <th>Database Tables</th>
+					  <th><?php esc_html_e('Database Tables','booking-calendar'); ?></th>
 					</tr>
 				  </thead>
 				  <tr>
@@ -516,6 +559,12 @@ class wpdevart_bc_admin_menu{
 						  <li><?php echo esc_html($wpdb->prefix); ?>wpdevart_extras</li>
 						  <li><?php echo esc_html($wpdb->prefix); ?>wpdevart_themes</li>
 						  <li><?php echo esc_html($wpdb->prefix); ?>wpdevart_reservations</li>
+						  <li><?php echo esc_html($wpdb->prefix); ?>wpdevart_payments</li>
+						  <li><?php echo esc_html($wpdb->prefix); ?>wpdevart_mail_log</li>
+						  <li><?php echo esc_html($wpdb->prefix); ?>wpdevart_transactions</li>
+						  <li><?php echo esc_html($wpdb->prefix); ?>wpdevart_ical_feeds</li>
+						  <li><?php echo esc_html($wpdb->prefix); ?>wpdevart_ical_events</li>
+						  <li><?php echo esc_html($wpdb->prefix); ?>wpdevart_ical_log</li>
 					  </ol>
 					</td>
 				  </tr>
@@ -524,10 +573,10 @@ class wpdevart_bc_admin_menu{
 				  <?php esc_html_e('Do you really want to uninstall Booking Calendar?','booking-calendar'); ?>
 				</p>
 				<p style="text-align: center;">
-				  <input type="checkbox" id="check_yes" value="yes" />&nbsp;<label for="check_yes"><?php esc_html_e('Yes','booking-calendar'); ?></label>
+				  <input type="checkbox" id="check_yes" value="yes" onchange="document.getElementById('wpdevart_uninstall').disabled = !this.checked;" />&nbsp;<label for="check_yes"><?php esc_html_e('Yes','booking-calendar'); ?></label>
 				</p>
 				<p style="text-align: center;">
-				  <input type="submit" value="UNINSTALL" class="button-primary" onclick="if (check_yes.checked) {	if (!confirm('You are About to Uninstall booking calendar.\nThis Action Is Not Reversible.')) {return false; } } else { return false; }" />
+				  <input type="submit" id="wpdevart_uninstall" value="<?php esc_attr_e('Uninstall','booking-calendar'); ?>" class="button-primary" disabled onclick="return confirm('<?php echo esc_js(__('All calendars, forms and reservations will be deleted. This can not be undone.','booking-calendar')); ?>');" />
 				</p>
 			</form>
 		</div>

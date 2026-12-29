@@ -59,10 +59,11 @@ class wpdevart_bc_ModelThemes {
     return $rows;
   }
 
-  public function get_setting_rows($id = 1) {
+  /* $any: also the theme of another user (for a calendar that uses it) */
+  public function get_setting_rows($id = 1, $any = false) {
     global $wpdb;
     $id = is_null($id) ? 1 : $id;
-    if ($this->no_access) {
+    if ($this->no_access && !$any) {
       $row = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_themes WHERE id=%d AND user_id=%d', $id, $this->user_id));
     } else {
       $row = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . $wpdb->prefix . 'wpdevart_themes WHERE id=%d', $id));
@@ -88,12 +89,18 @@ class wpdevart_bc_ModelThemes {
     global $wpdb;
     $address = array();
     $rows = $wpdb->get_var($wpdb->prepare('SELECT value FROM ' . $wpdb->prefix . 'wpdevart_themes WHERE id=%d', $id));
-    $rows = json_decode($rows, true);
+    $rows = json_decode((string) $rows, true);
     if (isset($rows['enable_billing_address']) && $rows['enable_billing_address'] == "on" && isset($rows['billing_address_form']) && $rows['billing_address_form']) {
       $address['billing_info'] = $wpdb->get_row($wpdb->prepare('SELECT title,data FROM ' . $wpdb->prefix . 'wpdevart_forms WHERE id=%d', $rows['billing_address_form']), ARRAY_A);
+      if (!$address['billing_info']) {
+        unset($address['billing_info']); /* the form was deleted */
+      }
     }
     if (isset($rows['enable_shipping_address']) && $rows['enable_shipping_address'] == "on" && isset($rows['shipping_address_form']) && $rows['shipping_address_form']) {
       $address['shipping_info'] = $wpdb->get_row($wpdb->prepare('SELECT title,data FROM ' . $wpdb->prefix . 'wpdevart_forms WHERE id=%d', $rows['shipping_address_form']), ARRAY_A);
+      if (!$address['shipping_info']) {
+        unset($address['shipping_info']);
+      }
     }
     $address['theme_option'] = $rows;
     return $address;

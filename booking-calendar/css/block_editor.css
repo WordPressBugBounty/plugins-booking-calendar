@@ -1,0 +1,18 @@
+/* The block "Booking Calendar" in the editor: a picture of the calendar, the days are chosen on the page. */
+.wpdevart-block-preview{
+	pointer-events: none;
+	user-select: none;
+	min-height: 60px;
+}
+.wpdevart-block-preview .wpdevart-load-overlay,
+.wpdevart-block-preview .wpdevart-booking-form-container{
+	display: none;
+}
+/* the animation of the theme starts with a script of the page, not in the editor */
+.wpdevart-block-preview .animation_calendar{
+	visibility: visible;
+}
+.wpdevart-block-choose{
+	width: 100%;
+	max-width: 360px;
+}

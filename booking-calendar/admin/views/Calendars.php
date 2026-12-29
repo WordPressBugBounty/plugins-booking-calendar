@@ -30,8 +30,8 @@ class wpdevart_bc_ViewCalendars {
 			<form action="admin.php?page=wpdevart-calendars" method="post" id="calendars_form">
 			<?php wpdevart_bc_Library::items_nav($items_nav['limit'],$items_nav['total'],'calendars_form'); ?>
 				<table class="wp-list-table widefat fixed pages wpdevart-table"> 
-					<tr>
-						<thead>
+					<thead>
+						<tr>
 							<th class="check-column"><input type="checkbox" name="check_all" onclick="check_all_checkboxes(this,'check_for_action');"></th>
 							<th class="small-column"><?php esc_html_e('ID','booking-calendar'); ?></th>
 							<th><?php esc_html_e('Title','booking-calendar'); ?></th>
@@ -41,8 +41,9 @@ class wpdevart_bc_ViewCalendars {
 							<?php } ?>	
 							<th class="action-column"><?php esc_html_e('Edit','booking-calendar'); ?></th>
 							<th class="action-column"><?php esc_html_e('Delete','booking-calendar'); ?></th>
-						</thead>
-					<tr>
+						</tr>
+					</thead>
+					<tbody>
 					<?php
 						foreach ( $rows as $row ) { 
 							$user = $row->user_id;
@@ -50,17 +51,18 @@ class wpdevart_bc_ViewCalendars {
 							<tr>
 								<td><input type="checkbox" name="check_for_action[]" class="check_for_action" value="<?php echo esc_attr($row->id); ?>"></td>
 								<td><?php echo esc_html($row->id); ?></td>
-								<td><a href="<?php echo esc_url(add_query_arg(array( 'page' => 'wpdevart-calendars', 'task' => 'edit', 'id' => esc_attr($row->id) ), admin_url('admin.php'))); ?>"><?php echo esc_html($row->title); ?></a></td>
-								<td><input type="text" value="[wpdevart_booking_calendar id=&quot;<?php echo esc_attr($row->id); ?>&quot;]" onclick="this.focus();this.select();" readonly="readonly" size="32"></td>
+								<td class="column-title"><a href="<?php echo esc_url(add_query_arg(array( 'page' => 'wpdevart-calendars', 'task' => 'edit', 'id' => esc_attr($row->id) ), admin_url('admin.php'))); ?>"><?php echo esc_html($row->title); ?></a></td>
+								<td class="column-shortcode"><input type="text" class="wpdevart-shortcode-input" value="[wpdevart_booking_calendar id=&quot;<?php echo esc_attr($row->id); ?>&quot;]" onclick="this.focus();this.select();" readonly="readonly" size="32"></td>
 								<?php if($role == "administrator"){
                                       ?>
-									<td><a href="<?php echo esc_url(get_edit_user_link( $user )) ?>"><?php echo ($user_info)? esc_html($user_info->user_login) : ""; ?></a></td>
+									<td class="column-user"><a href="<?php echo esc_url(get_edit_user_link( $user )) ?>"><?php echo ($user_info)? esc_html($user_info->user_login) : ""; ?></a></td>
 								<?php } ?>	
 								<td><a href="<?php echo esc_url(add_query_arg(array( 'page' => 'wpdevart-calendars', 'task' => 'edit', 'id' => esc_attr($row->id) ), admin_url('admin.php'))); ?>"><?php esc_html_e('Edit','booking-calendar'); ?></a></td>
 								<td><a href="" onclick="wpdevart_set_value('task','delete'); wpdevart_set_value('cur_id','<?php echo esc_attr($row->id); ?>'); wpdevart_form_submit(event, 'calendars_form')" ><?php esc_html_e('Delete','booking-calendar'); ?></a></td>
-							<tr>
+							</tr>
 					<?php	}
 					?>
+					</tbody>
 				</table>
 				<input type="hidden" name="task" id="task" value="">
 				<input type="hidden" name="id" id="cur_id" value="">
@@ -72,8 +74,8 @@ class wpdevart_bc_ViewCalendars {
 	
     public function edit_calendars( $id = 0, $current_date = "" ) { 
 	    $themes = array();
-	    $forms = array("0"=>"None");
-	    $extras = array("0"=>"None");
+	    $forms = array("0" => __('None','booking-calendar'));
+	    $extras = array("0" => __('None','booking-calendar'));
 	    $themes_arr = $this->model_obj->get_setting_rows();
 	    $forms_arr = $this->model_obj->get_form_rows();
 	    $extras_arr = $this->model_obj->get_extra_rows();
@@ -91,12 +93,20 @@ class wpdevart_bc_ViewCalendars {
 			if(is_null( $calendar_rows )){
 				die('Sorry, you are not allowed to access this page.');
 			}
-			$theme_info = $this->model_obj->get_setting_row($calendar_rows['theme_id']);
-		}				
+			$theme_id = $calendar_rows['theme_id'];
+			/* what the calendar uses is always in the lists, also when it belongs to another user: saving must not change it */
+			$used = $this->model_obj->get_used($id);
+			$themes += isset($used['theme_id']) ? array($used['theme_id'][0] => $used['theme_id'][1]) : array();
+			$forms += isset($used['form_id']) ? array($used['form_id'][0] => $used['form_id'][1]) : array();
+			$extras += isset($used['extra_id']) ? array($used['extra_id'][0] => $used['extra_id'][1]) : array();
+		} else {
+			$theme_id = $themes ? key($themes) : 0;
+		}
+		$theme_info = $this->model_obj->get_setting_row($theme_id);
+		$theme_info = is_array($theme_info) ? $theme_info : array();
 		$wpdevart_calendars = array(
-	
 			'general' => array(
-				'title' => 'General',
+				'title' => __('General','booking-calendar'),
 				'value' => array(
 					'title' => array(
 						'id'   => 'title',
@@ -134,901 +144,7 @@ class wpdevart_bc_ViewCalendars {
 			)
 		);
 		
-		if(isset($theme_info["hours_enabled"]) && $theme_info["hours_enabled"] == "on"){
-			$wpdevart_calendar_form = array(
-				'set_days_availability' => array(
-					'title' => 'Set days availability',
-					'value' => array(
-						'selection_type' => array(
-							'id'   => 'selection_type',
-							'title' => 'Different values for different days of week',
-							'description' => '',
-							'valid_options' => array(
-												   "overall" => "Disable",
-												   "custom" => "Enable"
-												),
-							'type' => 'radio_enable',
-							'pro' => 'extended',
-							'enable' => array('overall'=>array('days_availability','info_users','info_admin','day_hours'),'custom'=>array('monday_info','days_availability_monday','info_users_monday','info_admin_monday','day_hours_monday','tuesday_hour_info','wednesday_hour_info','thursday_hour_info','friday_hour_info','saturday_hour_info','sunday_hour_info','monday_hour_info','tuesday_info','days_availability_tuesday','info_users_tuesday','info_admin_tuesday','day_hours_tuesday','wednesday_info','days_availability_wednesday','info_users_wednesday','info_admin_wednesday','day_hours_wednesday','thursday_info','days_availability_thursday','info_users_thursday','info_admin_thursday','day_hours_thursday','friday_info','days_availability_friday','info_users_friday','info_admin_friday','day_hours_friday','saturday_info','days_availability_saturday','info_users_saturday','info_admin_saturday','day_hours_saturday','sunday_info','days_availability_sunday','info_users_sunday','info_admin_sunday','day_hours_sunday')),
-							'default' => 'overall'
-						),
-						'days_availability' => array(
-							'id'   => 'days_availability',
-							'title' => 'Set days availability',
-							'description' => '',
-							'valid_options' => array(
-												   "available" => "Available",
-												   "booked" => "Booked",
-												   "unavailable" => "Unavailable",
-												),
-							'type' => 'select',
-							'default' => ''
-						),
-						'info_users' => array(
-							'id'   => 'info_users',
-							'title' => 'Information for users',
-							'description' => '',
-							'pro' => 'pro',	
-							'type' => 'textarea',
-							'default' => ''
-						),
-						'info_admin' => array(
-							'id'   => 'info_admin',
-							'title' => 'Information for administrators',
-							'description' => '',
-							'pro' => 'pro',	
-							'type' => 'textarea',
-							'default' => ''
-						),
-						/*monday*/
-						'monday_info' => array(
-							'id'   => 'monday_info',
-							'title' => 'Monday',
-							'description' =>'',
-							'type' => 'info',
-							'class' => 'week_days',
-							'default' => ''
-						),
-						'days_availability_monday' => array(
-							'id'   => 'days_availability_monday',
-							'title' => 'Set days availability',
-							'description' => '',
-							'valid_options' => array(
-												   "available" => "Available",
-												   "booked" => "Booked",
-												   "unavailable" => "Unavailable",
-												),
-							'type' => 'select',
-							'default' => ''
-						),
-						'info_users_monday' => array(
-							'id'   => 'info_users_monday',
-							'title' => 'Information for users',
-							'description' => '',
-							'type' => 'textarea',
-							'default' => ''
-						),
-						'info_admin_monday' => array(
-							'id'   => 'info_admin_monday',
-							'title' => 'Information for administrators',
-							'description' => '',
-							'type' => 'textarea',
-							'default' => ''
-						),
-						/*Tuesday*/
-						'tuesday_info' => array(
-							'id'   => 'tuesday_info',
-							'title' => 'Tuesday',
-							'description' =>'',
-							'type' => 'info',
-							'class' => 'week_days',
-							'default' => ''
-						),
-						'days_availability_tuesday' => array(
-							'id'   => 'days_availability_tuesday',
-							'title' => 'Set days availability',
-							'description' => '',
-							'valid_options' => array(
-												   "available" => "Available",
-												   "booked" => "Booked",
-												   "unavailable" => "Unavailable",
-												),
-							'type' => 'select',
-							'default' => ''
-						),
-						'info_users_tuesday' => array(
-							'id'   => 'info_users_tuesday',
-							'title' => 'Information for users',
-							'description' => '',
-							'type' => 'textarea',
-							'default' => ''
-						),
-						'info_admin_tuesday' => array(
-							'id'   => 'info_admin_tuesday',
-							'title' => 'Information for administrators',
-							'description' => '',
-							'type' => 'textarea',
-							'default' => ''
-						),
-						/*Wednesday*/
-						'wednesday_info' => array(
-							'id'   => 'wednesday_info',
-							'title' => 'Wednesday',
-							'description' =>'',
-							'type' => 'info',
-							'class' => 'week_days',
-							'default' => ''
-						),
-						'days_availability_wednesday' => array(
-							'id'   => 'days_availability_wednesday',
-							'title' => 'Set days availability',
-							'description' => '',
-							'valid_options' => array(
-												   "available" => "Available",
-												   "booked" => "Booked",
-												   "unavailable" => "Unavailable",
-												),
-							'type' => 'select',
-							'default' => ''
-						),
-						'info_users_wednesday' => array(
-							'id'   => 'info_users_wednesday',
-							'title' => 'Information for users',
-							'description' => '',
-							'type' => 'textarea',
-							'default' => ''
-						),
-						'info_admin_wednesday' => array(
-							'id'   => 'info_admin_wednesday',
-							'title' => 'Information for administrators',
-							'description' => '',
-							'type' => 'textarea',
-							'default' => ''
-						),
-						/*Thursday*/
-						'thursday_info' => array(
-							'id'   => 'thursday_info',
-							'title' => 'Thursday',
-							'description' =>'',
-							'type' => 'info',
-							'class' => 'week_days',
-							'default' => ''
-						),
-						'days_availability_thursday' => array(
-							'id'   => 'days_availability_thursday',
-							'title' => 'Set days availability',
-							'description' => '',
-							'valid_options' => array(
-												   "available" => "Available",
-												   "booked" => "Booked",
-												   "unavailable" => "Unavailable",
-												),
-							'type' => 'select',
-							'default' => ''
-						),
-						'info_users_thursday' => array(
-							'id'   => 'info_users_thursday',
-							'title' => 'Information for users',
-							'description' => '',
-							'type' => 'textarea',
-							'default' => ''
-						),
-						'info_admin_thursday' => array(
-							'id'   => 'info_admin_thursday',
-							'title' => 'Information for administrators',
-							'description' => '',
-							'type' => 'textarea',
-							'default' => ''
-						),
-						/*Friday*/
-						'friday_info' => array(
-							'id'   => 'friday_info',
-							'title' => 'Friday',
-							'description' =>'',
-							'type' => 'info',
-							'class' => 'week_days',
-							'default' => ''
-						),
-						'days_availability_friday' => array(
-							'id'   => 'days_availability_friday',
-							'title' => 'Set days availability',
-							'description' => '',
-							'valid_options' => array(
-												   "available" => "Available",
-												   "booked" => "Booked",
-												   "unavailable" => "Unavailable",
-												),
-							'type' => 'select',
-							'default' => ''
-						),
-						'info_users_friday' => array(
-							'id'   => 'info_users_friday',
-							'title' => 'Information for users',
-							'description' => '',
-							'type' => 'textarea',
-							'default' => ''
-						),
-						'info_admin_friday' => array(
-							'id'   => 'info_admin_friday',
-							'title' => 'Information for administrators',
-							'description' => '',
-							'type' => 'textarea',
-							'default' => ''
-						),
-						/*Saturday*/
-						'saturday_info' => array(
-							'id'   => 'saturday_info',
-							'title' => 'Saturday',
-							'description' =>'',
-							'type' => 'info',
-							'class' => 'week_days',
-							'default' => ''
-						),
-						'days_availability_saturday' => array(
-							'id'   => 'days_availability_saturday',
-							'title' => 'Set days availability',
-							'description' => '',
-							'valid_options' => array(
-												   "available" => "Available",
-												   "booked" => "Booked",
-												   "unavailable" => "Unavailable",
-												),
-							'type' => 'select',
-							'default' => ''
-						),
-						'info_users_saturday' => array(
-							'id'   => 'info_users_saturday',
-							'title' => 'Information for users',
-							'description' => '',
-							'type' => 'textarea',
-							'default' => ''
-						),
-						'info_admin_saturday' => array(
-							'id'   => 'info_admin_saturday',
-							'title' => 'Information for administrators',
-							'description' => '',
-							'type' => 'textarea',
-							'default' => ''
-						),
-						/*Sunday*/
-						'sunday_info' => array(
-							'id'   => 'sunday_info',
-							'title' => 'Sunday',
-							'description' =>'',
-							'type' => 'info',
-							'class' => 'week_days',
-							'default' => ''
-						),
-						'days_availability_sunday' => array(
-							'id'   => 'days_availability_sunday',
-							'title' => 'Set days availability',
-							'description' => '',
-							'valid_options' => array(
-												   "available" => "Available",
-												   "booked" => "Booked",
-												   "unavailable" => "Unavailable",
-												),
-							'type' => 'select',
-							'default' => ''
-						),
-						'info_users_sunday' => array(
-							'id'   => 'info_users_sunday',
-							'title' => 'Information for users',
-							'description' => '',
-							'type' => 'textarea',
-							'default' => ''
-						),
-						'info_admin_sunday' => array(
-							'id'   => 'info_admin_sunday',
-							'title' => 'Information for administrators',
-							'description' => '',
-							'type' => 'textarea',
-							'default' => ''
-						),
-					)	
-				),
-				'set_hours_availability' => array(
-					'title' => 'Set hours availability',
-					'value' => array(
-						'day_hours' => array(
-							'id'   => 'day_hours',
-							'title' => 'Days hours',
-							'description' =>'This will overwrite hours data in theme. Add one per line(hh:mm). Use 24 hours format.',
-							'type' => 'hours_element',
-							'default' => $theme_info["hours"]
-						),
-						'monday_hour_info' => array(
-							'id'   => 'monday_hour_info',
-							'title' => 'Monday',
-							'description' =>'',
-							'type' => 'info',
-							'class' => 'week_days',
-							'default' => ''
-						),
-						'day_hours_monday' => array(
-							'id'   => 'day_hours_monday',
-							'title' => 'Days hours',
-							'description' =>'This will overwrite hours data in theme. Add one per line(hh:mm). Use 24 hours format.',
-							'type' => 'hours_element',
-							'default' => $theme_info["hours"]
-						),
-						'tuesday_hour_info' => array(
-							'id'   => 'tuesday_hour_info',
-							'title' => 'Tuesday',
-							'description' =>'',
-							'type' => 'info',
-							'class' => 'week_days',
-							'default' => ''
-						),
-						'day_hours_tuesday' => array(
-							'id'   => 'day_hours_tuesday',
-							'title' => 'Days hours',
-							'description' =>'This will overwrite hours data in theme. Add one per line(hh:mm). Use 24 hours format.',
-							'type' => 'hours_element',
-							'default' => $theme_info["hours"]
-						),
-						'wednesday_hour_info' => array(
-							'id'   => 'wednesday_hour_info',
-							'title' => 'Wednesday',
-							'description' =>'',
-							'type' => 'info',
-							'class' => 'week_days',
-							'default' => ''
-						),
-						'day_hours_wednesday' => array(
-							'id'   => 'day_hours_wednesday',
-							'title' => 'Days hours',
-							'description' =>'This will overwrite hours data in theme. Add one per line(hh:mm). Use 24 hours format.',
-							'type' => 'hours_element',
-							'default' => $theme_info["hours"]
-						),
-						'thursday_hour_info' => array(
-							'id'   => 'thursday_hour_info',
-							'title' => 'Thursday',
-							'description' =>'',
-							'type' => 'info',
-							'class' => 'week_days',
-							'default' => ''
-						),
-						'day_hours_thursday' => array(
-							'id'   => 'day_hours_thursday',
-							'title' => 'Days hours',
-							'description' =>'This will overwrite hours data in theme. Add one per line(hh:mm). Use 24 hours format.',
-							'type' => 'hours_element',
-							'default' => $theme_info["hours"]
-						),
-						'friday_hour_info' => array(
-							'id'   => 'friday_hour_info',
-							'title' => 'Friday',
-							'description' =>'',
-							'type' => 'info',
-							'class' => 'week_days',
-							'default' => ''
-						),
-						'day_hours_friday' => array(
-							'id'   => 'day_hours_friday',
-							'title' => 'Days hours',
-							'description' =>'This will overwrite hours data in theme. Add one per line(hh:mm). Use 24 hours format.',
-							'type' => 'hours_element',
-							'default' => $theme_info["hours"]
-						),
-						'saturday_hour_info' => array(
-							'id'   => 'saturday_hour_info',
-							'title' => 'Saturday',
-							'description' =>'',
-							'type' => 'info',
-							'class' => 'week_days',
-							'default' => ''
-						),
-						'day_hours_saturday' => array(
-							'id'   => 'day_hours_saturday',
-							'title' => 'Days hours',
-							'description' =>'This will overwrite hours data in theme. Add one per line(hh:mm). Use 24 hours format.',
-							'type' => 'hours_element',
-							'default' => $theme_info["hours"]
-						),
-						'sunday_hour_info' => array(
-							'id'   => 'sunday_hour_info',
-							'title' => 'Sunday',
-							'description' =>'',
-							'type' => 'info',
-							'class' => 'week_days',
-							'default' => ''
-						),
-						'day_hours_sunday' => array(
-							'id'   => 'day_hours_sunday',
-							'title' => 'Days hours',
-							'description' =>'This will overwrite hours data in theme. Add one per line(hh:mm). Use 24 hours format.',
-							'type' => 'hours_element',
-							'default' => $theme_info["hours"]
-						)
-					)	
-				)
-			);
-		} else {
-			$wpdevart_calendar_form = array(
-				'set_days_availability' => array(
-					'title' => 'Set days availability',
-					'value' => array(
-						'selection_type' => array(
-							'id'   => 'selection_type',
-							'title' => 'Different values for different days of week',
-							'description' => '',
-							'valid_options' => array(
-												   "overall" => "Disable",
-												   "custom" => "Enable"
-												),
-							'pro' => 'extended',
-							'type' => 'radio_enable',
-							'enable' => array('overall'=>array('days_availability','number_availability','price','marked_price','info_users','info_admin'),'custom'=>array('monday_info','days_availability_monday','number_availability_monday','price_monday','marked_price_monday','info_users_monday','info_admin_monday','tuesday_info','days_availability_tuesday','number_availability_tuesday','price_tuesday','marked_price_tuesday','info_users_tuesday','info_admin_tuesday','wednesday_info','days_availability_wednesday','number_availability_wednesday','price_wednesday','marked_price_wednesday','info_users_wednesday','info_admin_wednesday','thursday_info','days_availability_thursday','number_availability_thursday','price_thursday','marked_price_thursday','info_users_thursday','info_admin_thursday','friday_info','days_availability_friday','number_availability_friday','price_friday','marked_price_friday','info_users_friday','info_admin_friday','saturday_info','days_availability_saturday','number_availability_saturday','price_saturday','marked_price_saturday','info_users_saturday','info_admin_saturday','sunday_info','days_availability_sunday','number_availability_sunday','price_sunday','marked_price_sunday','info_users_sunday','info_admin_sunday')),
-							'default' => 'overall'
-						),
-						'days_availability' => array(
-							'id'   => 'days_availability',
-							'title' => 'Set days availability',
-							'description' => '',
-							'valid_options' => array(
-												   "available" => "Available",
-												   "booked" => "Booked",
-												   "unavailable" => "Unavailable",
-												),
-							'type' => 'select',
-							'default' => ''
-						),
-						'number_availability' => array(
-							'id'   => 'number_availability',
-							'title' => 'Number Availabile',
-							'description' =>'',
-							'type' => 'text',
-							'default' => '1'
-						),
-						'price' => array(
-							'id'   => 'price',
-							'title' => 'Price',
-							'description' => '',
-							'type' => 'text',
-							'default' => ''
-						),
-						'marked_price' => array(
-							'id'   => 'marked_price',
-							'title' => 'Marked Price',
-							'description' =>'',
-							'type' => 'text',
-							'pro' => 'pro',
-							'default' => ''
-						),
-						'info_users' => array(
-							'id'   => 'info_users',
-							'title' => 'Information for users',
-							'description' => '',
-							'type' => 'textarea',
-							'pro' => 'pro',
-							'default' => ''
-						),
-						'info_admin' => array(
-							'id'   => 'info_admin',
-							'title' => 'Information for administrators',
-							'description' => '',
-							'type' => 'textarea',
-							'pro' => 'pro',
-							'default' => ''
-						),
-						/*monday*/
-						'monday_info' => array(
-							'id'   => 'monday_info',
-							'title' => 'Monday',
-							'description' =>'',
-							'type' => 'info',
-							'class' => 'week_days',
-							'default' => ''
-						),
-						'days_availability_monday' => array(
-							'id'   => 'days_availability_monday',
-							'title' => 'Set days availability',
-							'description' => '',
-							'valid_options' => array(
-												   "available" => "Available",
-												   "booked" => "Booked",
-												   "unavailable" => "Unavailable",
-												),
-							'type' => 'select',
-							'default' => ''
-						),
-						'number_availability_monday' => array(
-							'id'   => 'number_availability_monday',
-							'title' => 'Number Availabile',
-							'description' =>'',
-							'type' => 'text',
-							'default' => '1'
-						),
-						'price_monday' => array(
-							'id'   => 'price_monday',
-							'title' => 'Price',
-							'description' => '',
-							'type' => 'text',
-							'default' => ''
-						),
-						'marked_price_monday' => array(
-							'id'   => 'marked_price_monday',
-							'title' => 'Marked Price',
-							'description' =>'',
-							'type' => 'text',
-							'default' => ''
-						),
-						'info_users_monday' => array(
-							'id'   => 'info_users_monday',
-							'title' => 'Information for users',
-							'description' => '',
-							'type' => 'textarea',
-							'default' => ''
-						),
-						'info_admin_monday' => array(
-							'id'   => 'info_admin_monday',
-							'title' => 'Information for administrators',
-							'description' => '',
-							'type' => 'textarea',
-							'default' => ''
-						),
-						/*Tuesday*/
-						'tuesday_info' => array(
-							'id'   => 'tuesday_info',
-							'title' => 'Tuesday',
-							'description' =>'',
-							'type' => 'info',
-							'class' => 'week_days',
-							'default' => ''
-						),
-						'days_availability_tuesday' => array(
-							'id'   => 'days_availability_tuesday',
-							'title' => 'Set days availability',
-							'description' => '',
-							'valid_options' => array(
-												   "available" => "Available",
-												   "booked" => "Booked",
-												   "unavailable" => "Unavailable",
-												),
-							'type' => 'select',
-							'default' => ''
-						),
-						'number_availability_tuesday' => array(
-							'id'   => 'number_availability_tuesday',
-							'title' => 'Number Availabile',
-							'description' =>'',
-							'type' => 'text',
-							'default' => '1'
-						),
-						'price_tuesday' => array(
-							'id'   => 'price_tuesday',
-							'title' => 'Price',
-							'description' => '',
-							'type' => 'text',
-							'default' => ''
-						),
-						'marked_price_tuesday' => array(
-							'id'   => 'marked_price_tuesday',
-							'title' => 'Marked Price',
-							'description' =>'',
-							'type' => 'text',
-							'default' => ''
-						),
-						'info_users_tuesday' => array(
-							'id'   => 'info_users_tuesday',
-							'title' => 'Information for users',
-							'description' => '',
-							'type' => 'textarea',
-							'default' => ''
-						),
-						'info_admin_tuesday' => array(
-							'id'   => 'info_admin_tuesday',
-							'title' => 'Information for administrators',
-							'description' => '',
-							'type' => 'textarea',
-							'default' => ''
-						),
-						/*Wednesday*/
-						'wednesday_info' => array(
-							'id'   => 'wednesday_info',
-							'title' => 'Wednesday',
-							'description' =>'',
-							'type' => 'info',
-							'class' => 'week_days',
-							'default' => ''
-						),
-						'days_availability_wednesday' => array(
-							'id'   => 'days_availability_wednesday',
-							'title' => 'Set days availability',
-							'description' => '',
-							'valid_options' => array(
-												   "available" => "Available",
-												   "booked" => "Booked",
-												   "unavailable" => "Unavailable",
-												),
-							'type' => 'select',
-							'default' => ''
-						),
-						'number_availability_wednesday' => array(
-							'id'   => 'number_availability_wednesday',
-							'title' => 'Number Availabile',
-							'description' =>'',
-							'type' => 'text',
-							'default' => '1'
-						),
-						'price_wednesday' => array(
-							'id'   => 'price_wednesday',
-							'title' => 'Price',
-							'description' => '',
-							'type' => 'text',
-							'default' => ''
-						),
-						'marked_price_wednesday' => array(
-							'id'   => 'marked_price_wednesday',
-							'title' => 'Marked Price',
-							'description' =>'',
-							'type' => 'text',
-							'default' => ''
-						),
-						'info_users_wednesday' => array(
-							'id'   => 'info_users_wednesday',
-							'title' => 'Information for users',
-							'description' => '',
-							'type' => 'textarea',
-							'default' => ''
-						),
-						'info_admin_wednesday' => array(
-							'id'   => 'info_admin_wednesday',
-							'title' => 'Information for administrators',
-							'description' => '',
-							'type' => 'textarea',
-							'default' => ''
-						),
-						/*Thursday*/
-						'thursday_info' => array(
-							'id'   => 'thursday_info',
-							'title' => 'Thursday',
-							'description' =>'',
-							'type' => 'info',
-							'class' => 'week_days',
-							'default' => ''
-						),
-						'days_availability_thursday' => array(
-							'id'   => 'days_availability_thursday',
-							'title' => 'Set days availability',
-							'description' => '',
-							'valid_options' => array(
-												   "available" => "Available",
-												   "booked" => "Booked",
-												   "unavailable" => "Unavailable",
-												),
-							'type' => 'select',
-							'default' => ''
-						),
-						'number_availability_thursday' => array(
-							'id'   => 'number_availability_thursday',
-							'title' => 'Number Availabile',
-							'description' =>'',
-							'type' => 'text',
-							'default' => '1'
-						),
-						'price_thursday' => array(
-							'id'   => 'price_thursday',
-							'title' => 'Price',
-							'description' => '',
-							'type' => 'text',
-							'default' => ''
-						),
-						'marked_price_thursday' => array(
-							'id'   => 'marked_price_thursday',
-							'title' => 'Marked Price',
-							'description' =>'',
-							'type' => 'text',
-							'default' => ''
-						),
-						'info_users_thursday' => array(
-							'id'   => 'info_users_thursday',
-							'title' => 'Information for users',
-							'description' => '',
-							'type' => 'textarea',
-							'default' => ''
-						),
-						'info_admin_thursday' => array(
-							'id'   => 'info_admin_thursday',
-							'title' => 'Information for administrators',
-							'description' => '',
-							'type' => 'textarea',
-							'default' => ''
-						),
-						/*Friday*/
-						'friday_info' => array(
-							'id'   => 'friday_info',
-							'title' => 'Friday',
-							'description' =>'',
-							'type' => 'info',
-							'class' => 'week_days',
-							'default' => ''
-						),
-						'days_availability_friday' => array(
-							'id'   => 'days_availability_friday',
-							'title' => 'Set days availability',
-							'description' => '',
-							'valid_options' => array(
-												   "available" => "Available",
-												   "booked" => "Booked",
-												   "unavailable" => "Unavailable",
-												),
-							'type' => 'select',
-							'default' => ''
-						),
-						'number_availability_friday' => array(
-							'id'   => 'number_availability_friday',
-							'title' => 'Number Availabile',
-							'description' =>'',
-							'type' => 'text',
-							'default' => '1'
-						),
-						'price_friday' => array(
-							'id'   => 'price_friday',
-							'title' => 'Price',
-							'description' => '',
-							'type' => 'text',
-							'default' => ''
-						),
-						'marked_price_friday' => array(
-							'id'   => 'marked_price_friday',
-							'title' => 'Marked Price',
-							'description' =>'',
-							'type' => 'text',
-							'default' => ''
-						),
-						'info_users_friday' => array(
-							'id'   => 'info_users_friday',
-							'title' => 'Information for users',
-							'description' => '',
-							'type' => 'textarea',
-							'default' => ''
-						),
-						'info_admin_friday' => array(
-							'id'   => 'info_admin_friday',
-							'title' => 'Information for administrators',
-							'description' => '',
-							'type' => 'textarea',
-							'default' => ''
-						),
-						/*Saturday*/
-						'saturday_info' => array(
-							'id'   => 'saturday_info',
-							'title' => 'Saturday',
-							'description' =>'',
-							'type' => 'info',
-							'class' => 'week_days',
-							'default' => ''
-						),
-						'days_availability_saturday' => array(
-							'id'   => 'days_availability_saturday',
-							'title' => 'Set days availability',
-							'description' => '',
-							'valid_options' => array(
-												   "available" => "Available",
-												   "booked" => "Booked",
-												   "unavailable" => "Unavailable",
-												),
-							'type' => 'select',
-							'default' => ''
-						),
-						'number_availability_saturday' => array(
-							'id'   => 'number_availability_saturday',
-							'title' => 'Number Availabile',
-							'description' =>'',
-							'type' => 'text',
-							'default' => '1'
-						),
-						'price_saturday' => array(
-							'id'   => 'price_saturday',
-							'title' => 'Price',
-							'description' => '',
-							'type' => 'text',
-							'default' => ''
-						),
-						'marked_price_saturday' => array(
-							'id'   => 'marked_price_saturday',
-							'title' => 'Marked Price',
-							'description' =>'',
-							'type' => 'text',
-							'default' => ''
-						),
-						'info_users_saturday' => array(
-							'id'   => 'info_users_saturday',
-							'title' => 'Information for users',
-							'description' => '',
-							'type' => 'textarea',
-							'default' => ''
-						),
-						'info_admin_saturday' => array(
-							'id'   => 'info_admin_saturday',
-							'title' => 'Information for administrators',
-							'description' => '',
-							'type' => 'textarea',
-							'default' => ''
-						),
-						/*Sunday*/
-						'sunday_info' => array(
-							'id'   => 'sunday_info',
-							'title' => 'Sunday',
-							'description' =>'',
-							'type' => 'info',
-							'class' => 'week_days',
-							'default' => ''
-						),
-						'days_availability_sunday' => array(
-							'id'   => 'days_availability_sunday',
-							'title' => 'Set days availability',
-							'description' => '',
-							'valid_options' => array(
-												   "available" => "Available",
-												   "booked" => "Booked",
-												   "unavailable" => "Unavailable",
-												),
-							'type' => 'select',
-							'default' => ''
-						),
-						'number_availability_sunday' => array(
-							'id'   => 'number_availability_sunday',
-							'title' => 'Number Availabile',
-							'description' =>'',
-							'type' => 'text',
-							'default' => '1'
-						),
-						'price_sunday' => array(
-							'id'   => 'price_sunday',
-							'title' => 'Price',
-							'description' => '',
-							'type' => 'text',
-							'default' => ''
-						),
-						'marked_price_sunday' => array(
-							'id'   => 'marked_price_sunday',
-							'title' => 'Marked Price',
-							'description' =>'',
-							'type' => 'text',
-							'default' => ''
-						),
-						'info_users_sunday' => array(
-							'id'   => 'info_users_sunday',
-							'title' => 'Information for users',
-							'description' => '',
-							'type' => 'textarea',
-							'default' => ''
-						),
-						'info_admin_sunday' => array(
-							'id'   => 'info_admin_sunday',
-							'title' => 'Information for administrators',
-							'description' => '',
-							'type' => 'textarea',
-							'default' => ''
-						)
-					)	
-				)
-			);
-		}
-	
-
-		$wpdevart_calendar_form ["set_days_availability"]["value"] = array("start_date" => array(
-			'id'   => 'start_date',
-			'title' => __('Start Date','booking-calendar'),
-			'description' => '',
-			'type' => 'text',
-			'readonly' => true,
-			'default' => ''
-		)) + array("end_date" => array(
-			'id'   => 'end_date',
-			'title' => __('End Date','booking-calendar'),
-			'description' => '',
-			'type' => 'text',
-			'readonly' => true,
-			'default' => ''
-		)) + $wpdevart_calendar_form ["set_days_availability"]["value"];
-			
-		
-		?>
+		$wpdevart_calendar_form = $this->day_form($theme_info); ?>
 		<div id="wpdevart_calendars" class="wpdevart-item-container wpdevart-main-item-container">
 			<div class="div-for-clear">
 				<span class="admin_logo"></span>
@@ -1069,9 +185,11 @@ class wpdevart_bc_ViewCalendars {
 				<?php  }
 				$booking_obg = new wpdevart_bc_calendar();
 				$result = $booking_obg->wpdevart_booking_calendar($id, 0, $current_date); ?>
+				<p class="wpdevart-days-help"><?php esc_html_e('Click the first and the last day to set their price and availability. For one day, click it twice.','booking-calendar'); ?></p>
 				<div class="admin-calendar div-for-clear">
-					<?php echo $result; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- calendar/booking-form HTML from wpdevart_Main (includes/main_class.php, includes/booking_class.php), which escape every dynamic value where the markup is built; it holds <form>, <input>, <script> and data-* markup that wp_kses would strip.
-					  foreach( $wpdevart_calendar_form as $form_item ) {
+					<?php echo $result; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- calendar/booking-form HTML from wpdevart_Main (includes/main_class.php, includes/booking_class.php), which escape every dynamic value where the markup is built; it holds <form>, <input>, <script> and data-* markup that wp_kses would strip. ?>
+					<div class="wpdevart-day-form">
+					<?php foreach( $wpdevart_calendar_form as $form_item ) {
 						$sett_value_cal = 0;			?>
 						<div class="wpdevart-item-section form-section"> 
 							<h3><?php echo esc_html($form_item['title']); ?></h3>
@@ -1084,36 +202,104 @@ class wpdevart_bc_ViewCalendars {
 							</div>	
 						</div>	
 					<?php  } ?>
+					</div>
 				</div>	
 				<input type="submit" value="<?php esc_attr_e('Save','booking-calendar'); ?>" class="action-link wpda-input" name="save" onclick="if(!jQuery('#theme_id option').length){alert('Add Theme'); return false;}">
-				<input type="submit" value="<?php esc_attr_e('Apply','booking-calendar'); ?>" class="action-link wpda-input" name="apply" id="apply"  onclick="if(!jQuery('#theme_id option').length){alert('Add Theme'); return false;}">
-				<input type="submit" value="Delete day data" class="action-link button wpda-input" name="dalete_data" id="dalete_data">
+				<input type="submit" value="<?php esc_attr_e('Apply','booking-calendar'); ?>" class="action-link wpda-input" name="apply" onclick="if(!jQuery('#theme_id option').length){alert('Add Theme'); return false;}">
+				<input type="submit" value="<?php esc_attr_e('Delete day data','booking-calendar'); ?>" class="action-link wpda-input" name="dalete_data" id="dalete_data" style="display:none">
 			</form>
 		</div>
 	<?php	
 	}
   
-	private function get_month() {
-		$month = array(
-		    '0'  => __('Current','booking-calendar'),
-		    '01' => __('January','booking-calendar'),
-			'02' => __('February','booking-calendar'),
-			'03' => __('March','booking-calendar'),
-			'04' => __('April','booking-calendar'),
-			'05' => __('May','booking-calendar'),
-			'06' => __('June','booking-calendar'),
-			'07' => __('July','booking-calendar'),
-			'08' => __('August','booking-calendar'),
-			'09' => __('September','booking-calendar'),
-			'10' => __('October','booking-calendar'),
-			'11' => __('November','booking-calendar'),
-			'12' => __('December','booking-calendar')
+	/* The form of the chosen days: the dates, the fields for all days and (Extended) the fields for every day of the week. */
+	private function day_form($theme_info) {
+		$has_hours = wpdevart_bc_Day_Form::has_hours($theme_info);
+		$week = array(
+			'monday' => __('Monday','booking-calendar'),
+			'tuesday' => __('Tuesday','booking-calendar'),
+			'wednesday' => __('Wednesday','booking-calendar'),
+			'thursday' => __('Thursday','booking-calendar'),
+			'friday' => __('Friday','booking-calendar'),
+			'saturday' => __('Saturday','booking-calendar'),
+			'sunday' => __('Sunday','booking-calendar'),
 		);
-		return $month;
+		$days = $this->day_fields($has_hours) + ($has_hours ? $this->hour_fields($theme_info) : array());
+		$show = array('overall' => array_keys($days), 'custom' => array());
+		$sections = array('days' => array_diff_key($days, array('day_hours' => 1)), 'hours' => array_intersect_key($days, array('day_hours' => 1)));
+		foreach (WPDEVART_PRO == 'extended' ? $week : array() as $key => $name) {
+			$title = array('title' => $name, 'description' => '', 'type' => 'info', 'class' => 'week_days', 'default' => '');
+			$fields = array($key . '_info' => array('id' => $key . '_info') + $title) + $this->day_fields($has_hours, '_' . $key);
+			$hours = $has_hours ? array($key . '_hour_info' => array('id' => $key . '_hour_info') + $title) + $this->hour_fields($theme_info, '_' . $key) : array();
+			$show['custom'] = array_merge($show['custom'], array_keys($fields), array_keys($hours));
+			$sections['days'] += $fields;
+			$sections['hours'] += $hours;
+		}
+		$dates = array();
+		foreach (array('start_date' => __('Start Date','booking-calendar'), 'end_date' => __('End Date','booking-calendar')) as $key => $name) {
+			$dates[$key] = array('id' => $key, 'title' => $name, 'description' => '', 'type' => 'text', 'readonly' => true, 'default' => '');
+		}
+		$dates['selection_type'] = array(
+			'id'   => 'selection_type',
+			'title' => __('Different values for different days of week','booking-calendar'),
+			'description' => '',
+			'valid_options' => array('overall' => __('Disable','booking-calendar'), 'custom' => __('Enable','booking-calendar')),
+			'type' => 'radio_enable',
+			'pro' => 'extended',
+			'enable' => $show,
+			'default' => 'overall'
+		);
+		$form = array('set_days_availability' => array('title' => __('Set days availability','booking-calendar'), 'value' => $dates + $sections['days']));
+		if ($has_hours) {
+			$form['set_hours_availability'] = array('title' => __('Set hours availability','booking-calendar'), 'value' => $sections['hours']);
+		}
+		return $form;
 	}
- 
- 
-  
+
+	/* $end: '' for all chosen days, '_monday' for the Mondays. The names are also in includes/day_form.php. */
+	private function day_fields($has_hours, $end = '') {
+		$fields = array(
+			'days_availability' => array(
+				'title' => __('Set days availability','booking-calendar'),
+				'description' => '',
+				'type' => 'select',
+				'valid_options' => array('available' => __('Available','booking-calendar'), 'booked' => __('Booked','booking-calendar'), 'unavailable' => __('Unavailable','booking-calendar')),
+				'default' => ''
+			),
+			'number_availability' => array(
+				'title' => __('Number Availabile','booking-calendar'),
+				'description' => __('How many places are free. Approved bookings are already taken off.','booking-calendar'),
+				'type' => 'text',
+				'zero' => true,
+				'default' => '1'
+			),
+			'price' => array('title' => __('Price','booking-calendar'), 'description' => '', 'type' => 'text', 'default' => ''),
+			'marked_price' => array('title' => __('Marked Price','booking-calendar'), 'description' => '', 'type' => 'text', 'pro' => 'pro', 'default' => ''),
+			'info_users' => array('title' => __('Information for users','booking-calendar'), 'description' => '', 'type' => 'textarea', 'pro' => 'pro', 'default' => ''),
+			'info_admin' => array('title' => __('Information for administrators','booking-calendar'), 'description' => '', 'type' => 'textarea', 'pro' => 'pro', 'default' => ''),
+		);
+		if ($has_hours) {
+			unset($fields['number_availability'], $fields['price'], $fields['marked_price']);
+		}
+		return $this->with_ids($fields, $end);
+	}
+
+	private function hour_fields($theme_info, $end = '') {
+		return $this->with_ids(array('day_hours' => array(
+			'title' => __('Days hours','booking-calendar'),
+			'description' => __('The hours of these days, used instead of the default hours of the theme. For example 09:00 or 09:00-10:30, in the 24 hour format.','booking-calendar'),
+			'type' => 'hours_element',
+			'default' => isset($theme_info['hours']) ? $theme_info['hours'] : array()
+		)), $end);
+	}
+
+	private function with_ids($fields, $end) {
+		$named = array();
+		foreach ($fields as $key => $field) {
+			$named[$key . $end] = array('id' => $key . $end) + $field;
+		}
+		return $named;
+	}
 }
 
 ?>

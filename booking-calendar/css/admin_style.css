@@ -45,7 +45,8 @@ span.wpdevart-required {
 .wpdevart-item-elem-container.element-color .pro-field.overlay{
 	position:absolute;
 	z-index:1;
-    height: 26px;
+    height: 100%;
+    min-height: 26px;
     width: 111px;
 	top:0;
 	left:0;
@@ -171,6 +172,7 @@ div#wpdevart-tabs-item-container {
 }
 .wpdevart-item-elem-container textarea {
 	min-height:95px;
+	vertical-align:top;
 }
 .wpdevart-item-elem-container textarea#custom_css {
 	width:300px;
@@ -240,6 +242,42 @@ div#wpdevart-tabs-item-container {
 .wpdevart-item-elem-container{
 	width:62%;
 }
+.wpdevart-settings-title{
+	margin: 28px 0 4px;
+	font-size: 16px;
+}
+.wpdevart-remove-key{
+	display: block;
+	margin-top: 6px;
+}
+#wpdevart_check_keys{
+	margin: 8px 0 0;
+}
+#wpdevart_check_keys_result p{
+	margin: 8px 0 0;
+	overflow-wrap: anywhere;
+}
+.wpdevart-key-ok strong{
+	color: #157347;
+}
+.wpdevart-key-error,
+.wpdevart-refund-error{
+	color: #b32d2e;
+}
+.wpdevart-refund,
+.wpdevart-refund-form{
+	margin: 5px !important;
+}
+.wpdevart-refund-form input{
+	width: 90px;
+}
+.wpdevart-refund-answer{
+	display: block;
+	margin-top: 4px;
+}
+.wpdevart-transaction .form_value a{
+	overflow-wrap: anywhere;
+}
 .element-info span{
 	font-size: 15px;
 	background-color: #F9F9F9;
@@ -254,9 +292,48 @@ span.wpdevart-title {
 	/*float:left;*/
 }
 .wpdevart-item-elem-container input[type="text"],
+.wpdevart-item-elem-container input[type="password"],
 .wpdevart-item-elem-container select,
 .wpdevart-item-elem-container textarea{
 	width: 170px;
+}
+/* long values: keys, addresses, bank details */
+.wpdevart-item-elem-container input[type="password"],
+.wpdevart-item-elem-container input[id*="client_id"],
+.wpdevart-item-elem-container input#redirect_url_successful,
+.wpdevart-item-elem-container input#paypal_email,
+.wpdevart-item-elem-container input#balance_subject,
+.wpdevart-item-elem-container textarea#balance_text,
+.wpdevart-item-elem-container textarea#pay_in_cash_text,
+.wpdevart-item-elem-container textarea#bank_transfer_text{
+	width: 100%;
+	max-width: 420px;
+}
+/* long names: "United States Dollar - $" */
+.wpdevart-item-elem-container select#currency{
+	width: 240px;
+	max-width: 100%;
+}
+.wpdevart-main-item-container input[type="text"],
+.wpdevart-main-item-container input[type="password"],
+.wpdevart-main-item-container select:not([multiple]),
+.wpdevart-list-container input[type="text"],
+.wpdevart-list-container select:not([multiple]){
+	height: 32px;
+	min-height: 0;
+	box-sizing: border-box;
+	vertical-align: middle;
+}
+.wpdevart-main-item-container select:not([multiple]),
+.wpdevart-list-container select:not([multiple]){
+	line-height: 1.6;
+	padding-top: 0;
+	padding-bottom: 0;
+}
+#wpdevart_theme-tab-default_texts_container .wpdevart-item-elem-container input[type="text"],
+#wpdevart_theme-tab-notifications_container .wpdevart-item-elem-container input[type="text"]:not(.color):not(.wp-color-picker):not(.wp-media-input){
+	width: 100%;
+	max-width: 420px;
 }
 .wpdevart-item-elem-container input.multi-checkbox {
 	position: relative;
@@ -333,10 +410,13 @@ span.wpdevart-title {
     color: #fff;
     text-decoration: none;
 	font-size: 13px;
-    line-height: 26px;
-    height: 28px;
+    line-height: 30px;
+    height: 32px;
+    min-height: 0;
+    box-sizing: border-box;
+    vertical-align: middle;
     margin: 0;
-    padding: 0 10px;
+    padding: 0 12px;
     cursor: pointer;
     border: 1px solid #0073aa;
     -webkit-border-radius: 3px;
@@ -349,8 +429,23 @@ span.wpdevart-title {
 .action-link.wpda-input{
     margin: 15px 0;
 }
+.action-link.delete-link,
+.action-link#dalete_data{
+    background: #d63638;
+    border-color: #b32d2e;
+    color: #fff;
+    -webkit-box-shadow: none;
+    box-shadow: none;
+}
 .action-link.delete-link{
 	float:right;
+}
+.action-link.delete-link:hover,
+.action-link.delete-link:focus,
+.action-link#dalete_data:hover,
+.action-link#dalete_data:focus{
+    background: #b32d2e;
+    color: #fff;
 }
 .action-link:hover{
     background-color: #2884AF;
@@ -388,7 +483,18 @@ span.new_res {
 	width:50px;
 }
 .wpdevart-table .average-column{
-	width:70px;
+	width:84px;
+}
+.wpdevart-table thead th{
+	line-height: 1.4;
+}
+.wpdevart-table th.sorted a,
+.wpdevart-table th.sortable a,
+.wpdevart-table th > a{
+	display: flex;
+	align-items: center;
+	padding: 0;
+	line-height: 1.4;
 }
 .wpdevart-table .payment-column{
 	width:6.7em;
@@ -605,10 +711,24 @@ color: #8A8A8A;
 	    color: #8f8f8f;
 }
 
+/* Forms and Extras: the name, the buttons and "Add field" in one row, as wide as the box below */
+#wpdevart_forms #wpdevart_wpdevart-item_title,
+#wpdevart_extras #wpdevart_wpdevart-item_title{
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 5px;
+	box-sizing: border-box;
+	width: 612px;
+	max-width: 100%;
+}
+#wpdevart_extras #wpdevart_wpdevart-item_title{
+	width: 727px;
+}
 #add_field_container{
 	position:relative;
 	display: inline-block;
-	margin: 0px 0 0 126px;
+	margin: 0 0 0 auto;
 }
 #form_field_type{
 position: absolute;
@@ -620,6 +740,7 @@ position: absolute;
     box-shadow: 0 5px 20px rgba(0,0,0,0.15);
     border-radius: 5px;
     top: 35px;
+    right: 0;
 }
 #form_field_type .pro_feature{
 	font-size:15px;
@@ -811,7 +932,7 @@ span.reserv_status_canceled {
     background-color: rgb(255, 120, 120);
     color: #fff;
 }
-#view_list,#view_calendar,#add_reservation{
+#view_list,#view_calendar,#view_timeline,#add_reservation{
     display: inline-block;
     background-size: 25px !important;
     border: 1px solid #d7d4d4;
@@ -828,12 +949,12 @@ span.reserv_status_canceled {
 #add_reservation {
     padding: 6px 15px 5px 15px;
 }
-#view_list .reservation-item-info,#view_calendar .reservation-item-info,#add_reservation .reservation-item-info{
+#view_list .reservation-item-info,#view_calendar .reservation-item-info,#view_timeline .reservation-item-info,#add_reservation .reservation-item-info{
     line-height: 1.3;
     font-size: 14px;
 	text-align: left;
 }
-span#view_list,span#view_calendar,span#add_reservation{
+span#view_list,span#view_calendar,span#view_timeline,span#add_reservation{
 	cursor: default;
 }
 #add_reservation .plus{
@@ -842,12 +963,13 @@ display: none;
 
 #wpdevart_add_reservations_container #add_reservation,
 .list-view #view_list,
-.month-view #view_calendar{
+.month-view #view_calendar,
+.timeline-view #view_timeline{
 	background-color: #0085ba !important;
 	    border-color: #0073aa #006799 #006799;
     color: #ffffff;
 }	
-#view_calendar,#reservation_header select,#view_list{
+#view_calendar,#view_timeline,#reservation_header select,#view_list{
     float: left;
     margin-right: 10px;
 }
@@ -969,7 +1091,9 @@ label.filter_item_label {
 .wpdevart-list-container h1,
 .wpdevart-item-container h1{
     font-size: 23px;
+    line-height: 35px;
     margin: 10px 0 18px;
+    padding: 0;
     color: #183340;
     text-shadow: 0px 0px .01px #183340;
     font-weight: normal;
@@ -1043,6 +1167,7 @@ table.wpdevart-calendar-container td{
     position: relative
 }
 table.wpdevart-calendar-container{
+	table-layout: fixed;
 	border-left:1px solid #ddd;
 	border-top:1px solid #ddd;
 	border-collapse: collapse;
@@ -1084,6 +1209,17 @@ table.wpdevart-calendar-container .wpda-day-header.div-for-clear {
 	display: block;
     height: 100%;
 	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+.wpdevart_res_month_view .reservation-month.more{
+	z-index: 1;
+}
+.wpdevart_res_month_view .reservation-month:hover{
+	z-index: 10;
+}
+.wpdevart_res_month_view td:not(:last-child) .reservation-month.more .month-view-link{
+	overflow: visible;
 }
 .wpdevart_res_month_view .pending .month-view-link{
     text-decoration: none;
@@ -1147,12 +1283,16 @@ table.wpdevart-calendar-container .wpda-day-header.div-for-clear {
 }
 
 .admin_logo{
-    width: 35px;
-    height: 35px;
+    width: 32px;
+    height: 32px;
     display: inline-block;
     background-size: contain !important;
+    background-position: center !important;
     float: left;
-	margin-right: 10px;
+	margin: 11px 10px 0 0;
+}
+#wpdevart_global .admin_logo{
+    display: none;
 }
 #wpdevart_themes_container .admin_logo,
 #wpdevart_themes .admin_logo{
@@ -1314,6 +1454,27 @@ span.add_default {
 .stylesh-checkbox input{
     margin-left: 11px;
 }
+/* the switch is drawn by the label, the checkbox itself is only for the keyboard and screen readers */
+.stylesh-checkbox input:not(.multi-checkbox){
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 42px;
+    height: 20px;
+    min-width: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+.stylesh-checkbox .label_switch{
+    display: inline-block;
+    min-width: 42px;
+    min-height: 20px;
+}
+.stylesh-checkbox input:focus-visible + .label_switch:before{
+    outline: 2px solid #04a9dd;
+    outline-offset: 2px;
+}
 
 .stylesh-checkbox input:not(checked) + .label_switch:before {
     content: '';
@@ -1346,42 +1507,16 @@ span.add_default {
     left: 23px;
 }
 .filter_fild_item .label_switch {
-    padding-left: 18px;
+    padding-left: 50px;
 }
 .wpdevart_action_filters_container input[type="submit"]{
 	margin-top: 24px;
 }
 .stylesh-select select{
-    outline: none;
-    -webkit-appearance: none;
     cursor: pointer;
-    line-height: 1.2;
-    padding-left: 5px;
 }
 .stylesh-select {
     display: inline-block;
-}
-.stylesh-select:before{
-    content: '';
-    position: absolute;
-    top: 50%;
-    right: 7px;
-    margin-top: -2px;
-    pointer-events: none;
-    border-top: 6px solid #65666b;
-    border-left: 6px solid transparent;
-    border-right: 6px solid transparent;
-}
-.stylesh-select:after {
-    content: '';
-    position: absolute;
-    top: 50%;
-    right: 9px;
-    margin-top: -3px;
-    pointer-events: none;
-    border-top: 4px solid #fff;
-    border-left: 4px solid transparent;
-    border-right: 4px solid transparent;
 }
 
 #wpdevart_add_reservations_container{
@@ -1394,13 +1529,57 @@ span.add_default {
 .element-sale-conditions select {
     width: 95px;
 }
+.wpdevart-item-elem-container select#people_price,
+.wpdevart-item-elem-container select.wpdevart-extra-view{
+	width: auto;
+	min-width: 170px;
+	max-width: 100%;
+	padding-right: 30px;
+}
+.wpdevart-pair-line,
+.wpdevart-pair-head{
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin-bottom: 6px;
+}
+.wpdevart-pair-head{
+	margin-bottom: 3px;
+	color: #646970;
+	font-size: 12px;
+}
+.wpdevart-pair-head span{
+	width: 105px;
+}
+.wpdevart-main-item-container .wpdevart-pair-line input.short_input{
+	float: none;
+	margin: 0 !important;
+}
+.wpdevart-pair-delete{
+	padding: 4px 6px;
+	cursor: pointer;
+	color: #777;
+}
+.wpdevart-pair-delete:hover,
+.wpdevart-pair-delete:focus{
+	color: #b32d2e;
+}
+.wpdevart-extra-note{
+	max-width: 460px;
+	margin: 6px 0 0;
+	color: #646970;
+}
 div#multi_lng_button {
-    font-size: 13px;
+    display: inline-flex;
+    align-items: center;
     float: left;
-    margin: 7px 0 0 36px;
-    padding: 0 8px 1px;
-    height: 26px;
-    line-height: 21px;
+    box-sizing: border-box;
+    height: 32px;
+    min-height: 0;
+    margin: 11px 0 0 24px;
+    padding: 0 12px;
+    font-size: 13px;
+    line-height: 1.2;
 }
 div#multi_lng_popup {
     position: fixed;
@@ -1454,13 +1633,306 @@ span#lang_prefix {
     line-height: 28px;
 	border-bottom: 1px solid;
 }
+.wpdevart-table .wpdevart-shortcode-input{
+	width: 100%;
+	max-width: 310px;
+}
 @media screen and (max-width: 782px){
-	.wp-list-table tr {
+	.wpdevart-main-item-container input[type="text"],
+	.wpdevart-main-item-container select:not([multiple]),
+	.wpdevart-list-container input[type="text"],
+	.wpdevart-list-container select:not([multiple]){
+		height: 40px;
+		font-size: 16px;
+	}
+	.action-link{
+		height: 40px;
+		line-height: 38px;
+		padding: 0 16px;
+		font-size: 14px;
+	}
+	.wpdevart-list-container,
+	.wpdevart-item-container.wpdevart-main-item-container{
+		width: auto;
+		margin-right: 10px;
+	}
+	.wpdevart_plugins_header{
+		margin-right: 10px;
+	}
+	.wpdevart_plugins_get_pro,
+	.wpdevart_support{
+		float: none;
+		box-sizing: border-box;
+		max-width: 100%;
+	}
+	.wpdevart-item-section,
+	#wpdevart_extras .wpdevart-item-section,
+	.admin-calendar .wpdevart-item-section.form-section,
+	.admin-calendar .booking_calendar_container,
+	.wpdevart_res_month_view .booking_calendar_container{
+		float: none;
+		box-sizing: border-box;
+		width: 100%;
+		max-width: 100%;
+		margin-right: 0;
+	}
+	div#wpdevart-tabs-item-container{
+		padding: 10px;
+	}
+	.wpdevart-item-container{
+		padding: 8px 4px;
+	}
+	/* one column: the title over the field */
+	.wpdevart-main-item-container .wpdevart-fild-item-container,
+	.user-permissions .wpdevart-fild-item-container,
+	.wpdevart-main-item-container .form-fild-options .wpdevart-item-container{
+		display: block;
+		width: auto;
+	}
+	.wpdevart-main-item-container .section-title,
+	.wpdevart-main-item-container .wpdevart-item-elem-container,
+	.user-permissions .section-title,
+	.user-permissions .wpdevart-item-elem-container,
+	#wpdevart_theme-tab-notifications_container > div  .section-title,
+	#wpdevart_theme-tab-notifications_container > div  .wpdevart-item-elem-container,
+	#wpdevart_extras .form-fild-options .section-title,
+	#wpdevart_extras .wpdevart-item-elem-container{
+		display: block;
+		box-sizing: border-box;
+		width: 100%;
+		margin-bottom: 8px;
+	}
+	/* the row of a form field: name on the left, icons on the right */
+	#wpdevart_forms .wpdevart-item-parent-container > .wpdevart-fild-item-container,
+	#wpdevart_extras .wpdevart-item-parent-container > .wpdevart-fild-item-container{
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+	}
+	#wpdevart_forms .wpdevart-item-parent-container > .wpdevart-fild-item-container > div,
+	#wpdevart_extras .wpdevart-item-parent-container > .wpdevart-fild-item-container > div{
+		width: auto;
+		margin: 0;
+	}
+	#wpdevart_forms .wpdevart-item-parent-container > .wpdevart-fild-item-container > .wpdevart-item-elem-container,
+	#wpdevart_extras .wpdevart-item-parent-container > .wpdevart-fild-item-container > .wpdevart-item-elem-container{
+		flex: none;
+		margin-left: auto;
+	}
+	#wpdevart_forms .wpdevart-item-parent-container > .wpdevart-fild-item-container .wpdevart-item-elem-container > :not(.drag-form-fild):not(.delete-form-fild):not(.open-form-fild-options){
+		display: none;
+	}
+	.wpdevart-main-item-container .wpdevart-item-elem-container input[type="text"]:not(.color):not(.wp-color-picker):not(.short_input):not(.half_input):not(.full_input),
+	.wpdevart-main-item-container .wpdevart-item-elem-container textarea,
+	.wpdevart-main-item-container .stylesh-select,
+	.wpdevart-main-item-container .stylesh-select select,
+	.user-permissions .stylesh-select,
+	.user-permissions .stylesh-select select{
+		width: 100%;
+		max-width: 100%;
+	}
+	.section-title{
+		padding-right: 26px;
+		box-sizing: border-box;
+	}
+	.wpdevart-info-container{
+		right: 0;
+		width: 18px;
+		height: 18px;
+		line-height: 18px;
+	}
+	.wpdevart-info-container .wpdevart-info{
+		left: auto;
+		right: 0;
+		top: 24px;
+		width: 240px;
+	}
+	#wpdevart_themes .items_open,
+	#wpdevart_theme-tab-notifications_container .items_open,
+	#wpdevart_theme-tab-notifications_container .wpdevart-item-container{
+		width: 100% !important;
+		box-sizing: border-box;
+	}
+	/* some fields have their own width in the style attribute */
+	.wpdevart-main-item-container .wpdevart-item-elem-container input[type="text"],
+	.wpdevart-main-item-container .wpdevart-item-elem-container textarea{
+		max-width: 100% !important;
+	}
+	#wpdevart_wrap_unavailable_week_days{
+		width: auto;
+	}
+	#wpdevart_wrap_unavailable_week_days label{
+		margin-top: 0;
+	}
+	#wpdevart_wpdevart-item_title input[type="text"]{
+		width: 100%;
+		margin: 6px 0;
+	}
+	#wpdevart_forms #wpdevart_wpdevart-item_title,
+	#wpdevart_extras #wpdevart_wpdevart-item_title{
+		position: relative;
+		width: auto;
+	}
+	/* the list of field types is as wide as the page */
+	#add_field_container{
+		position: static;
+		margin: 0;
+	}
+	#form_field_type{
+		top: 100%;
+		left: 0;
+		width: auto;
+	}
+	#wpbody-content > .notice{
+		margin-right: 10px;
+	}
+	div.wpdevart_tab{
+		padding: 9px 12px 10px;
+		font-size: 14px;
+	}
+	input.short_input,
+	.half_input,
+	.full_input{
+		float: none;
+		width: 100% !important;
+		max-width: 100%;
+		margin: 0 0 6px !important;
+	}
+	/* extras: every item on its own card */
+	.extra-items-labels{
+		display: none;
+	}
+	.wpdevart-extra-item{
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px;
+		padding: 8px 0;
+		border-bottom: 1px solid #e2e2e2;
+	}
+	.wpdevart-extra-item input[type="text"],
+	.wpdevart-extra-item input[type="text"]:last-of-type{
+		float: none;
+		flex: 1 1 100%;
+		width: 100%;
+		margin: 0;
+	}
+	.wpdevart-extra-item select{
+		float: none;
+		flex: 1 1 40%;
+		width: auto;
+		margin: 0;
+	}
+	.wpdevart-extra-item input[type="text"]:last-of-type{
+		flex: 1 1 50%;
+	}
+	/* lists: every row is a card */
+	.wpdevart-table,
+	.wpdevart-table tbody{
 		display: block;
 	}
-	span.new_res {
-		top: 5px;
-		right: -11px;
+	.wpdevart-table thead{
+		display: none;
+	}
+	.wpdevart-table tbody tr{
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px 14px;
+		padding: 10px;
+		border-bottom: 1px solid #e2e2e2;
+	}
+	.wpdevart-table tbody td,
+	.wpdevart-reservations-table tr:nth-child(even) td{
+		display: block;
+		width: auto;
+		padding: 0;
+		border: 0;
+	}
+	.wpdevart-table td.column-title{
+		flex: 1 1 60%;
+		font-weight: 600;
+	}
+	.wpdevart-table td.column-shortcode{
+		flex: 1 1 100%;
+	}
+	.wpdevart-table td.column-user{
+		flex: 1 1 100%;
+	}
+	.wpdevart-table .wpdevart-shortcode-input{
+		max-width: none;
+		margin: 0;
+	}
+	/* reservations */
+	.wpdevart-reservations-table tbody tr:nth-child(odd){
+		padding-bottom: 0;
+		border-bottom: 0;
+	}
+	.wpdevart-reservations-table tbody tr.no-items{
+		padding-bottom: 10px;
+	}
+	.wpdevart-reservations-table td.column-info,
+	.wpdevart-reservations-table td.column-pay,
+	.wpdevart-reservations-table td.column-dates,
+	.wpdevart-reservations-table td.column-buttons{
+		flex: 1 1 100%;
+	}
+	.wpdevart-reservations-table td.column-dates{
+		order: -1;
+	}
+	.reserv-info-items .reserv-info-container{
+		float: none;
+		width: 100%;
+	}
+	span.new_res{
+		position: static;
+		display: inline-block;
+		width: auto;
+		margin-left: 8px;
+		padding: 1px 8px;
+		font-size: 13px;
+		-webkit-transform: none;
+		transform: none;
+	}
+	.created_date{
+		text-align: left;
+	}
+	.new_reservation_info{
+		display: block;
+		min-width: 0;
+	}
+	#resrv_action_filters .filter_item{
+		float: none;
+		width: 100%;
+		margin-bottom: 12px;
+	}
+	.filter_item input[type=text]{
+		width: 100%;
+	}
+	.wpdevart_action_filters_container a.action-button{
+		margin-bottom: 6px;
+	}
+	#reservation_header select{
+		float: none;
+		width: 100%;
+		max-width: 100%;
+		margin: 0 0 8px;
+	}
+	#view_calendar, #view_timeline, #view_list, #add_reservation{
+		float: none;
+		margin: 0 4px 6px 0;
+	}
+	/* month view: wide table, moves inside its own box */
+	.wpdevart_res_month_view{
+		overflow-x: auto;
+	}
+	.wpdevart_res_month_view .month-view-content{
+		width: 280px;
+	}
+	/* calendar page: price and count under the day number */
+	.admin-calendar .wpdevart-calendar-container > div:not(.week-day-name){
+		height: 70px;
+		overflow: hidden;
 	}
 }
 
@@ -1678,4 +2150,714 @@ float: left;
 }
 .wpdevart-table th.check-column input{
     top:8px;
+}
+
+/* the calendar of the Edit Calendar page on phones: "3 available" and two prices in a narrow day */
+@media screen and (max-width: 782px){
+	.wpdevart-calendar-container > .wpdevart-day > .day-availability{
+		font-size: 10px;
+		line-height: 1.1;
+		letter-spacing: -0.2px;
+		white-space: normal;
+		padding: 1px 1px 0;
+	}
+	.wpdevart-calendar-container > .wpdevart-day .day-price{
+		font-size: 11px;
+		line-height: 1.1;
+		padding: 0 1px;
+	}
+	.wpdevart-calendar-container > .wpdevart-day .day-price span{
+		display: block;
+	}
+}
+
+/* E-mail log */
+.wpdevart-mail-test,
+#mail_log_form{
+	margin: 20px 0;
+}
+.wpdevart-mail-test{
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+	padding: 5px 20px 20px;
+}
+.wpdevart-mail-test-fields{
+	display: flex;
+	flex-wrap: wrap;
+	gap: 15px;
+	align-items: flex-end;
+}
+.wpdevart-mail-test-fields label{
+	display: block;
+	font-weight: 600;
+}
+#mail_test_form input[type="email"],
+#mail_test_form select{
+	display: block;
+	width: 280px;
+	max-width: 100%;
+	height: 36px;
+	min-height: 36px;
+	box-sizing: border-box;
+	padding-top: 0;
+	padding-bottom: 0;
+	margin: 5px 0 0;
+}
+#mail_test_form .action-link{
+	height: 36px;
+	line-height: 34px;
+}
+#mail_log_form select[name="mail_log_show"]{
+	min-width: 150px;
+}
+#wpdevart_mail_log_container .admin_logo{
+	font-size: 32px;
+	color: #00a0d2;
+}
+.wpdevart-mail-log-tools{
+	display: flex;
+	gap: 10px;
+	align-items: center;
+}
+.wpdevart-mail-log td{
+	word-wrap: break-word;
+	vertical-align: top;
+}
+.wpdevart-mail-log .mail-date{
+	width: 170px;
+}
+.wpdevart-mail-log .mail-booking{
+	width: 100px;
+}
+.wpdevart-mail-log .mail-subject{
+	color: #646970;
+}
+.wpdevart-mail-log .mail-ok{
+	color: #007a3d;
+	font-weight: 600;
+}
+.wpdevart-mail-log .mail-error{
+	color: #b32d2e;
+	font-weight: 600;
+}
+@media screen and (max-width: 782px){
+	.wpdevart-mail-test-fields label,
+	#mail_test_form input[type="email"],
+	#mail_test_form select{
+		width: 100%;
+		max-width: none;
+	}
+	#mail_test_form input[type="email"],
+	#mail_test_form select,
+	#mail_test_form .action-link{
+		height: 40px;
+		line-height: 38px;
+	}
+	.wpdevart-mail-log,
+	.wpdevart-mail-log tbody,
+	.wpdevart-mail-log tr,
+	.wpdevart-mail-log td{
+		display: block;
+		width: auto !important;
+	}
+	.wpdevart-mail-log thead{
+		display: none;
+	}
+	.wpdevart-mail-log tr{
+		border-bottom: 1px solid #dcdcde;
+		padding: 8px 0;
+	}
+	.wpdevart-mail-log td{
+		padding: 2px 10px;
+		text-align: left;
+	}
+}
+
+/* Calendar Sync */
+#wpdevart_sync_container .admin_logo{
+	font-size: 32px;
+	color: #00a0d2;
+}
+.wpdevart-sync-intro{
+	max-width: 900px;
+	font-size: 14px;
+}
+.wpdevart-sync-intro p,
+.wpdevart-sync-intro li{
+	font-size: 14px;
+	line-height: 1.6;
+}
+.wpdevart-sync-intro ol{
+	margin: 0 0 20px 20px;
+}
+.wpdevart-sync-box,
+.wpdevart-sync-card{
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+	padding: 5px 20px 20px;
+	margin: 20px 0;
+	box-sizing: border-box;
+}
+.wpdevart-sync-form .wpdevart-item-container{
+	max-width: 900px;
+}
+.wpdevart-sync-form .section-title{
+	padding-right: 48px;
+	box-sizing: border-box;
+}
+.wpdevart-sync-form input[type="text"],
+.wpdevart-sync-form select{
+	width: 100%;
+	max-width: 460px;
+	box-sizing: border-box;
+}
+.wpdevart-sync-form .stylesh-select{
+	max-width: 460px;
+}
+.wpdevart-sync-form-buttons{
+	margin-top: 20px;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	align-items: center;
+}
+.wpdevart-sync-calendar{
+	margin: 30px 0 0;
+	font-size: 18px;
+}
+.wpdevart-sync-card{
+	padding: 15px 20px;
+	margin: 12px 0 0;
+}
+.wpdevart-sync-card-head{
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	align-items: center;
+}
+.wpdevart-sync-card-head h3{
+	margin: 0;
+	font-size: 16px;
+}
+.wpdevart-sync-actions{
+	margin-left: auto;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+}
+.wpdevart-sync-actions form{
+	margin: 0;
+}
+.wpdevart-sync-state{
+	font-weight: 600;
+	font-size: 12px;
+	padding: 2px 9px;
+	border-radius: 10px;
+	background: #f0f0f1;
+	color: #50575e;
+}
+.wpdevart-sync-state.ok{
+	background: #e6f4ea;
+	color: #00602f;
+}
+.wpdevart-sync-state.error{
+	background: #fcebea;
+	color: #8a2424;
+}
+.wpdevart-sync-cols{
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 24px;
+	margin-top: 14px;
+}
+.wpdevart-sync-cols h4{
+	margin: 0 0 6px;
+	font-size: 13px;
+}
+.wpdevart-sync-cols p{
+	margin: 0 0 6px;
+}
+.wpdevart-sync-cols .sync-error{
+	color: #b32d2e;
+}
+.wpdevart-sync-address{
+	display: flex;
+	gap: 8px;
+	align-items: stretch;
+	margin-bottom: 8px;
+}
+.wpdevart-sync-address input[type="text"]{
+	flex: 1;
+	min-width: 0;
+	font-family: Consolas, Monaco, monospace;
+	font-size: 12px;
+	height: auto;
+	min-height: 32px;
+	margin: 0;
+}
+.wpdevart-sync-log td{
+	word-wrap: break-word;
+	vertical-align: top;
+}
+.wpdevart-sync-log .mail-ok{
+	color: #007a3d;
+	font-weight: 600;
+}
+.wpdevart-sync-log .mail-error{
+	color: #b32d2e;
+	font-weight: 600;
+}
+@media screen and (max-width: 782px){
+	.wpdevart-sync-cols{
+		grid-template-columns: 1fr;
+		gap: 16px;
+	}
+	.wpdevart-sync-actions{
+		margin-left: 0;
+		width: 100%;
+	}
+	.wpdevart-sync-form input[type="text"],
+	.wpdevart-sync-form select,
+	.wpdevart-sync-form .stylesh-select{
+		max-width: none;
+	}
+	.wpdevart-sync-log,
+	.wpdevart-sync-log tbody,
+	.wpdevart-sync-log tr,
+	.wpdevart-sync-log td{
+		display: block;
+		width: auto !important;
+	}
+	.wpdevart-sync-log thead{
+		display: none;
+	}
+	.wpdevart-sync-log tr{
+		border-bottom: 1px solid #dcdcde;
+		padding: 8px 0;
+	}
+	.wpdevart-sync-log td{
+		padding: 2px 10px;
+		text-align: left;
+	}
+	.wpdevart-sync-log td[data-label]:before{
+		content: attr(data-label) ": ";
+	}
+	.wpdevart-sync-form .section-title{
+		padding-right: 26px;
+	}
+}
+
+/* Themes > Design */
+.wpdevart-designs{
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+	gap: 14px;
+	max-width: 640px;
+	padding: 4px 0;
+}
+#wpdevart_themes .wpdevart-designs-item{
+	padding: 14px 16px;
+	width: auto;
+}
+.wpdevart-design-card{
+	position: relative;
+	display: block;
+	padding: 10px;
+	border: 1px solid #d5dbe0;
+	border-radius: 8px;
+	background: #fff;
+	cursor: pointer;
+}
+.wpdevart-design-card:hover{
+	border-color: #04a9dd;
+}
+.wpdevart-design-card input[type="radio"]{
+	position: absolute;
+	top: 18px;
+	left: 18px;
+	margin: 0;
+	z-index: 1;
+	width: 16px;
+	height: 16px;
+	min-width: 16px;
+}
+.wpdevart-design-card input[type="radio"]:checked:before{
+	width: 8px;
+	height: 8px;
+	margin: 3px;
+}
+.wpdevart-design-card.selected,
+.wpdevart-design-card:focus-within{
+	border-color: #04a9dd;
+	box-shadow: 0 0 0 1px #04a9dd;
+}
+.wpdevart-design-picture{
+	display: grid;
+	grid-template-columns: repeat(7, 1fr);
+	gap: 3px;
+	padding: 34px 14px 14px;
+	border: 1px solid #dfe4e8 !important;
+	border-radius: 6px;
+	box-sizing: border-box;
+}
+.wpdevart-design-picture i{
+	display: block;
+	height: 13px;
+	border-radius: 3px;
+	border: 1px solid;
+	border-color: inherit;
+	box-sizing: border-box;
+	position: relative;
+	opacity: .95;
+}
+.wpdevart-design-picture i:not(.s){
+	border-color: currentColor;
+	opacity: .28;
+}
+.wpdevart-design-picture i.s{
+	border-color: transparent;
+}
+.wpdevart-design-picture i.b{
+	background: repeating-linear-gradient(-45deg, transparent 0, transparent 2px, currentColor 2px, currentColor 3px);
+}
+.picture-classic i{
+	border-radius: 0;
+	border-top-width: 5px;
+}
+.wpdevart-design-picture.picture-classic i:not(.s):not(.b){
+	border-top-color: #85b70b;
+	opacity: .7;
+}
+.wpdevart-design-picture.picture-classic i.b{
+	background: none;
+	border-top-color: #fd7c93;
+	opacity: .8;
+}
+.wpdevart-design-picture.picture-classic i.s{
+	background: #fff !important;
+	border: 1px solid #373740;
+	border-top-width: 5px;
+}
+.picture-minimal i{
+	border-radius: 0;
+}
+.wpdevart-design-picture.picture-minimal i:not(.s):not(.b){
+	border-width: 0 0 1px;
+}
+.picture-rounded{
+	border-radius: 16px;
+}
+.picture-rounded i{
+	border-radius: 7px;
+}
+.picture-hotel i{
+	border-radius: 1px;
+}
+.wpdevart-design-name{
+	display: block;
+	margin: 10px 0 2px;
+	font-size: 14px;
+	font-weight: 600;
+	color: #1d2327;
+}
+.wpdevart-design-text{
+	display: block;
+	font-size: 12px;
+	line-height: 1.4;
+	color: #50575e;
+}
+.wpdevart-design-note{
+	margin: 0 0 12px;
+	padding: 10px 14px;
+	border-left: 4px solid #04a9dd;
+	background: #eef8fc;
+	font-size: 13px;
+	line-height: 1.5;
+	max-width: 640px;
+	box-sizing: border-box;
+}
+.wpdevart-designs-item .wpdevart-design-note{
+	margin: 14px 0 0;
+}
+.wpdevart-css-choice{
+	margin-top: 14px;
+}
+.wpdevart-css-choice .wpdevart-design-note{
+	margin-bottom: 4px;
+}
+@media screen and (max-width: 480px){
+	.wpdevart-designs{
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 10px;
+	}
+}
+
+/* Reservations > Timeline */
+.wpdevart-timeline-tools{
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin: 0 0 14px;
+}
+.wpdevart-timeline-tools label{
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	margin-inline-start: 8px;
+}
+.wpdevart-timeline{
+	overflow-x: auto;
+	border: 1px solid #dcdcde;
+	background: #fff;
+}
+.wpdevart-timeline-row{
+	display: flex;
+	min-width: calc(170px + var(--days) * 34px);
+	border-bottom: 1px solid #e5e5e5;
+}
+.wpdevart-timeline-row:last-child{
+	border-bottom: 0;
+}
+.wpdevart-timeline-name{
+	position: sticky;
+	left: 0;
+	z-index: 2;
+	flex: 0 0 170px;
+	box-sizing: border-box;
+	padding: 8px 10px;
+	overflow-wrap: anywhere;
+	background: #fff;
+	border-right: 1px solid #dcdcde;
+	font-weight: 600;
+}
+.wpdevart-timeline-name a{
+	text-decoration: none;
+}
+.wpdevart-timeline-days{
+	display: grid;
+	flex: 1 1 auto;
+	grid-template-columns: repeat(calc(var(--days) * 2), minmax(0, 1fr));
+	gap: 4px 0;
+	box-sizing: border-box;
+	padding: 5px 0;
+	background-image: linear-gradient(to right, #ececec 1px, transparent 1px);
+	background-size: calc(100% / var(--days)) 100%;
+}
+.wpdevart-timeline-head .wpdevart-timeline-days{
+	gap: 0;
+	padding: 0;
+}
+.wpdevart-timeline-days > i{
+	grid-row: 1 / -1;
+	margin: -5px 0;
+}
+.wpdevart-timeline-days > i.weekend,
+.wpdevart-timeline-day.weekend{
+	background: rgba(0, 0, 0, .04);
+}
+.wpdevart-timeline-days > i.today,
+.wpdevart-timeline-day.today{
+	background: rgba(34, 113, 177, .14);
+}
+.wpdevart-timeline-month{
+	grid-row: 1;
+	overflow: hidden;
+	padding: 5px 8px;
+	background: #f6f7f7;
+	border-left: 1px solid #dcdcde;
+	border-bottom: 1px solid #e5e5e5;
+	font-weight: 600;
+	white-space: nowrap;
+	min-height: 18px;
+}
+.wpdevart-timeline-day{
+	grid-row: 2;
+	padding: 4px 0;
+	text-align: center;
+}
+.wpdevart-timeline-day small{
+	display: block;
+	color: #646970;
+	font-size: 11px;
+}
+.wpdevart-timeline-bar{
+	z-index: 1;
+	display: block;
+	min-width: 0;
+	box-sizing: border-box;
+	margin: 0 1px;
+	padding: 0 7px;
+	overflow: hidden;
+	border: 1px solid;
+	border-radius: 5px;
+	font-size: 12px;
+	line-height: 24px;
+	text-decoration: none;
+	white-space: nowrap;
+}
+.wpdevart-timeline-bar.short{
+	padding: 0 1px;
+	font-size: 11px;
+	letter-spacing: -.2px;
+	text-align: center;
+}
+.wpdevart-timeline-bar span{
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.wpdevart-timeline-bar.cut-start{
+	border-left-style: dashed;
+	border-top-left-radius: 0;
+	border-bottom-left-radius: 0;
+}
+.wpdevart-timeline-bar.cut-end{
+	border-right-style: dashed;
+	border-top-right-radius: 0;
+	border-bottom-right-radius: 0;
+}
+.wpdevart-timeline-bar.approved,
+.wpdevart-timeline-legend .approved::before{
+	background: #cdebd6;
+	border-color: #4a9c66;
+	color: #0d3f20;
+}
+.wpdevart-timeline-bar.pending,
+.wpdevart-timeline-legend .pending::before{
+	background: #fdecc4;
+	border-color: #c99a2e;
+	color: #4f3600;
+}
+.wpdevart-timeline-bar.other,
+.wpdevart-timeline-legend .other::before{
+	background: #e2e4e7;
+	border-color: #a0a5aa;
+	color: #2c3338;
+}
+a.wpdevart-timeline-bar:hover,
+a.wpdevart-timeline-bar:focus{
+	box-shadow: 0 0 0 2px #2271b1;
+	outline: 0;
+}
+.wpdevart-timeline-legend span{
+	margin-inline-end: 18px;
+	white-space: nowrap;
+}
+.wpdevart-timeline-legend span::before{
+	content: "";
+	display: inline-block;
+	width: 14px;
+	height: 14px;
+	margin-inline-end: 6px;
+	border: 1px solid;
+	border-radius: 3px;
+	box-sizing: border-box;
+	vertical-align: -2px;
+}
+@media screen and (max-width: 600px) {
+	.wpdevart-timeline-row{
+		min-width: calc(110px + var(--days) * 34px);
+	}
+	.wpdevart-timeline-name{
+		flex-basis: 110px;
+		padding: 8px 6px;
+		font-size: 12px;
+	}
+	.wpdevart-timeline-tools label{
+		margin-inline-start: 0;
+	}
+}
+
+/* payments on the Reservations page */
+.wpdevart-payment-actions{
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	margin-top: 8px;
+}
+.wpdevart-payment-actions .wpdevart-payment-sum{
+	flex: 1 0 100%;
+}
+.wpdevart-canceled-text{
+	color: #b32d2e;
+}
+.wpdevart-refund-form select{
+	max-width: 130px;
+	margin-right: 4px;
+}
+.wpdevart-refund-note{
+	margin: 0 0 6px;
+}
+.wpdevart-payment-actions{
+	padding: 0 5px;
+}
+
+/* Calendars: the form of the chosen days */
+.wpdevart-days-help{
+	margin: 18px 0 0;
+	font-size: 14px;
+	color: #50575e;
+}
+.wpdevart-days-help + .admin-calendar{
+	margin-top: 10px;
+}
+.admin-calendar .booking_calendar_container{
+	width: 612px;
+}
+/* next to the calendar if there is room, else below it */
+.wpdevart-day-form{
+	overflow: hidden;
+}
+@media screen and (min-width: 1480px){
+	#add_edit_form .admin-calendar{
+		display: flex;
+		align-items: flex-start;
+	}
+	#add_edit_form .admin-calendar .booking_calendar_main_container{
+		flex: none;
+		width: 612px;
+		margin-right: 24px;
+	}
+	#add_edit_form .admin-calendar .booking_calendar_container{
+		margin-right: 0;
+	}
+}
+.wpdevart-day-notes{
+	margin: 0 0 12px;
+}
+.wpdevart-day-notes p{
+	margin: 0 0 6px;
+	padding: 8px 12px;
+	border-left: 3px solid #dba617;
+	background: #fcf9e8;
+	font-size: 13px;
+}
+.wpdevart-keep{
+	display: block;
+	clear: both;
+	margin: 6px 0 0;
+	font-size: 12px;
+	color: #50575e;
+}
+.wpdevart-keep input[type="checkbox"]{
+	margin: -2px 2px 0 0;
+}
+.keep-hours > *:not(.wpdevart-keep){
+	display: none !important;
+}
+.wpdevart-not-chosen{
+	display: none !important;
+}
+.wpdevart-no-new{
+	margin: 0;
+	color: #50575e;
+}
+.wpdevart-saved-file{
+	margin: 6px 0 0;
+	font-size: 13px;
 }

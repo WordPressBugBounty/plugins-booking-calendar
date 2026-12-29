@@ -3,17 +3,14 @@
 class wpdevart_bc_ControllerPayments {
 	private $model;
 	private $theme_option = array();
-	private $res_edit;
 
 	/* IPN fields used by the plugin. */
-	private static $ipn_keys = array( 'payment_status', 'txn_id', 'parent_txn_id', 'receiver_email', 'business', 'mc_currency', 'mc_gross', 'tax', 'address_country', 'address_state', 'address_city', 'address_street', 'address_zip', 'address_status', 'address_name', 'payer_status', 'payer_email', 'first_name', 'last_name', 'payment_type' );
+	private static $ipn_keys = array( 'payment_status', 'txn_id', 'parent_txn_id', 'receiver_email', 'business', 'mc_currency', 'mc_gross', 'tax', 'address_country', 'address_state', 'address_city', 'address_street', 'address_zip', 'address_status', 'address_name', 'payer_status', 'payer_email', 'first_name', 'last_name', 'payment_type', 'pending_reason' );
 
 	public function __construct() {
 		require_once(WPDEVART_PLUGIN_DIR . "/admin/models/Payment.php");
 		$this->model = new wpdevart_bc_ModelPayments();
 		/* The settings are loaded from the reservation's calendar in each task, never from the request. */
-		require_once(WPDEVART_PLUGIN_DIR . "/admin/controllers/Reservations.php");
-		$this->res_edit = new wpdevart_bc_ControllerReservations();
 	}
 
 	public function perform() {
@@ -51,6 +48,10 @@ class wpdevart_bc_ControllerPayments {
 		if ($payment_status === '' || $txn_id === '') {
 			return;
 		}
+		/* only authorized, no money was sent: our link never asks for this, somebody has added "paymentaction" to the address of PayPal */
+		if ($payment_status === 'Pending' && isset($ipn['pending_reason']) && in_array(strtolower($ipn['pending_reason']), array('authorization', 'order'), true)) {
+			return;
+		}
 		$is_success = in_array($payment_status, array('Completed', 'Pending'), true);
 
 		/* The money must go to this calendar's PayPal account, in this calendar's currency. */
@@ -71,7 +72,7 @@ class wpdevart_bc_ControllerPayments {
 		if ($is_success) {
 			/* Amount: reservation total (full precision) plus the tax rate the plugin sends to PayPal (tax_rate_1). */
 			$total = round((float) $wpdb->get_var($wpdb->prepare('SELECT CAST(total_price AS DECIMAL(20,6)) FROM ' . $wpdb->prefix . 'wpdevart_reservations WHERE id = %d', $res_id)), 2);
-			$tax_rate = isset($this->theme_option['tax']) ? (float) $this->theme_option['tax'] : 0;
+			$tax_rate = isset($this->theme_option['tax']) ? wpdevart_bc_Library::price_number($this->theme_option['tax']) : 0;
 			$expected = $total + round($total * $tax_rate / 100, 2);
 			$paid = (isset($ipn['mc_gross']) && is_numeric($ipn['mc_gross'])) ? (float) $ipn['mc_gross'] : 0;
 			$tolerance = in_array($currency, array('HUF', 'JPY', 'TWD'), true) ? 1 : 0.01;
@@ -136,9 +137,10 @@ class wpdevart_bc_ControllerPayments {
 		/* keep the original transaction recorded, so it can not be used again after a refund */
 		$paypal_info .= ($parent_txn !== '') ? "Parent Transaction - " . esc_attr($parent_txn) . "<br>" : '';
 		$paypal_info .= isset($ipn['payment_type']) ? "Payment Type - " . esc_attr($ipn['payment_type']) . "<br>" : '';
-		$id = $wpdb->get_var($wpdb->prepare('SELECT pay_id FROM ' . $wpdb->prefix . 'wpdevart_payments WHERE res_id=%d', $res_id));
+		$last = $wpdb->get_row($wpdb->prepare('SELECT pay_id, payment_price FROM ' . $wpdb->prefix . 'wpdevart_payments WHERE res_id=%d', $res_id), ARRAY_A);
+		$part = $payment_status == 'Refunded' && isset($ipn['mc_gross']) && $this->is_part($res_id, $txn_id, abs((float) $ipn['mc_gross']), $last ? (float) $last['payment_price'] : 0);
 
-		if (!is_null($id) && $id) {
+		if ($last) {
 			$save_db = $wpdb->update($wpdb->prefix . 'wpdevart_payments', array(
 				'payment_price' => $total,
 				'tax' => $tax_value,
@@ -172,24 +174,20 @@ class wpdevart_bc_ControllerPayments {
 				'%s'
 			));
 		}
-		$approved = false;
-		if ($save_db && $is_success && isset($this->theme_option['enable_psuccess_approval']) && $this->theme_option['enable_psuccess_approval'] == "on") {
-			/* approve (and reduce the availability) only once, and only a reservation that is still pending */
-			$approved = (bool) $wpdb->query($wpdb->prepare('UPDATE ' . $wpdb->prefix . "wpdevart_reservations SET status = 'approved' WHERE id = %d AND status = 'pending'", $res_id));
-			if ($approved) {
-				$this->res_edit->change_date_avail_count($res_id, true);
-			}
-		}
 		$wpdb->query($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
 
 		if ($save_db) {
+			/* the state of the booking itself: a part that was given back does not change it */
+			$states = array('Completed' => 'completed', 'Pending' => 'pending', 'Refunded' => 'refunded', 'Reversed' => 'refunded', 'Canceled_Reversal' => 'completed', 'Failed' => 'failed', 'Denied' => 'failed', 'Expired' => 'failed', 'Voided' => 'failed');
+			if (isset($states[$payment_status]) && !$part) {
+				$wpdb->update($wpdb->prefix . 'wpdevart_reservations', array('payment_status' => $states[$payment_status]), array('id' => $res_id));
+			}
+			$payment = array('method' => 'paypal', 'status' => strtolower($payment_status), 'amount' => isset($ipn['mc_gross']) ? (float) $ipn['mc_gross'] : 0, 'currency' => $currency, 'transaction' => $txn_id);
 			if ($is_success) {
-				$this->send_mail($res_id, 'payment',  "completed");
-				if ($approved) {
-					$this->send_mail($res_id, 'reservation', "approved");
-				}
+				/* approves a reservation that is still pending (if the theme says so) and sends the mails */
+				wpdevart_bc_Bookings::payment_success($res_id, $payment);
 			} else if ($payment_status == 'Failed' || $payment_status == 'Denied' || $payment_status == 'Expired' || $payment_status == 'Voided' || $payment_status == 'Refunded' || $payment_status == 'Processed') {
-				$this->send_mail($res_id, 'payment',  "failed");
+				wpdevart_bc_Bookings::payment_failed($res_id, $payment);
 			}
 		}
 	}
@@ -217,7 +215,32 @@ class wpdevart_bc_ControllerPayments {
 		if (!$known) {
 			return false;
 		}
+		$refunds = $payment_status === 'Refunded' ? wpdevart_bc_Bookings::meta(wpdevart_bc_Bookings::get($res_id), 'paypal_refunds') : null;
+		if (is_array($refunds)) {
+			/* the money can be given back in parts, each has its own number */
+			return !isset($refunds['parts'][$txn_id]);
+		}
 		return !(is_array($last) && $last['pay_status'] === $payment_status);
+	}
+
+	/*
+	 * True if a refund gives back only a part of the money. The table of the payments has only the last message of PayPal, so the
+	 * paid sum and all parts are noted in the booking. $paid: what the table had before this message.
+	 */
+	private function is_part($res_id, $txn_id, $amount, $paid) {
+		global $wpdb;
+		$refunds = wpdevart_bc_Bookings::meta(wpdevart_bc_Bookings::get($res_id), 'paypal_refunds');
+		if (!is_array($refunds)) {
+			if ($paid <= 0) {
+				$price = (float) $wpdb->get_var($wpdb->prepare('SELECT CAST(total_price AS DECIMAL(20,6)) FROM ' . $wpdb->prefix . 'wpdevart_reservations WHERE id = %d', $res_id));
+				$tax_rate = isset($this->theme_option['tax']) ? wpdevart_bc_Library::price_number($this->theme_option['tax']) : 0;
+				$paid = round($price, 2) + round($price * $tax_rate / 100, 2);
+			}
+			$refunds = array('paid' => $paid, 'parts' => array());
+		}
+		$refunds['parts'][$txn_id] = $amount;
+		wpdevart_bc_Bookings::set_meta($res_id, 'paypal_refunds', $refunds);
+		return array_sum($refunds['parts']) < $refunds['paid'] - 0.01;
 	}
 
 	/* Return from PayPal after a cancelled payment. The link is signed (see WpdevartPayments::cancel_token()). */
@@ -247,11 +270,6 @@ class wpdevart_bc_ControllerPayments {
 		exit;
 	}
 
-	private function send_mail($res_id, $from, $type) {
-		$data = $this->model->get_reservation_row($res_id);
-		$lib = new wpdevart_bc_Library();
-		return $lib->send_mail($data, $from, $this->theme_option, $type);
-	}
 	private static function get_now() {
 		$now = gmdate('Y-m-d H:i:s');
 		$tz_string     = get_option('timezone_string');

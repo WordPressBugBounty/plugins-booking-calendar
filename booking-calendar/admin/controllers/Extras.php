@@ -18,7 +18,7 @@ class wpdevart_bc_ControllerExtras {
 		if (! wpdevart_bc_Library::can_edit_requested_items('wpdevart_extras', 'extra_page')) {
 			wpdevart_bc_Library::deny_access();
 		}
-		if (method_exists($this, $task)) {
+		if (in_array($task, array('add', 'edit', 'save', 'duplicate', 'delete', 'delete_selected'), true)) {
 			$this->$task($id);
 		} else {
 			$this->display_extras();
@@ -43,9 +43,17 @@ class wpdevart_bc_ControllerExtras {
 		}
 		global $wpdb;
 		$saved_parametrs = wpdevart_bc_Library::sanitizeAllPost(array_slice($_POST, 2, -4));
+		/* prices typed with a comma */
+		foreach ($saved_parametrs as $name => $extra) {
+			foreach (isset($extra['items']) && is_array($extra['items']) ? $extra['items'] : array() as $key => $item) {
+				if (isset($item['price_percent'])) {
+					$saved_parametrs[$name]['items'][$key]['price_percent'] = wpdevart_bc_Library::number($item['price_percent']);
+				}
+			}
+		}
 		$data_json = json_encode($saved_parametrs);
 		$user = get_current_user_id();
-		$title = wpdevart_bc_Library::getData($_POST, 'title', 'text', '');
+		$title = wpdevart_bc_Library::fit_column('wpdevart_extras', 'title', wpdevart_bc_Library::getData(wp_unslash($_POST), 'title', 'text', ''));
 		if ($id != 0) {
 			$save = $wpdb->update($wpdb->prefix . 'wpdevart_extras', array(
 				'title' => $title,
@@ -61,7 +69,7 @@ class wpdevart_bc_ControllerExtras {
 				'%s',
 				'%d',
 			));
-			$id = $wpdb->get_var('SELECT MAX(id) FROM ' . $wpdb->prefix . 'wpdevart_extras');
+			$id = $wpdb->insert_id;
 		}
 		if (isset($_POST["save"])) {
 			$this->display_extras();
@@ -81,7 +89,7 @@ class wpdevart_bc_ControllerExtras {
 		global $wpdb;
 		$theme = $this->model->get_extra_rows($id);
 		if ($theme) {
-			$title = $theme->title . ' - Copy';
+			$title = wpdevart_bc_Library::fit_column('wpdevart_extras', 'title', $theme->title . ' - Copy');
 			$data_json = $theme->data;
 			$user = $theme->user_id;
 			$save = $wpdb->insert($wpdb->prefix . 'wpdevart_extras', array(
@@ -108,10 +116,10 @@ class wpdevart_bc_ControllerExtras {
 		if ($exists === false) {
 			$del_query = $wpdb->query($wpdb->prepare('DELETE FROM ' . $wpdb->prefix . 'wpdevart_extras WHERE id=%d', $id));
 			if ($del_query) {
-				$error_msg = "Item succesfully deleted.";
+				$error_msg = __('Item deleted.', 'booking-calendar');
 			}
 		} else {
-			$error_msg = "You can't delete form which in use";
+			$error_msg = __('This item is used in a calendar, so it can not be deleted.', 'booking-calendar');
 			$delete = false;
 		}
 		$this->display_extras($error_msg, $delete);
@@ -124,16 +132,16 @@ class wpdevart_bc_ControllerExtras {
 		global $wpdb;
 		$error_msg = "";
 		$delete = true;
-		$check_for_action = ((isset($_POST['check_for_action']) && is_array($_POST['check_for_action'])) ? array_map('intval', wp_unslash($_POST['check_for_action'])) : '');
+		$check_for_action = ((isset($_POST['check_for_action']) && is_array($_POST['check_for_action'])) ? array_map('intval', wp_unslash($_POST['check_for_action'])) : array());
 		foreach ($check_for_action as $check) {
 			$exists = $this->model->check_exists($check);
 			if ($exists === false) {
 				$del_query = $wpdb->query($wpdb->prepare('DELETE FROM ' . $wpdb->prefix . 'wpdevart_extras WHERE id=%d', $check));
 				if ($del_query) {
-					$error_msg = "Items succesfully deleted.";
+					$error_msg = __('Items deleted.', 'booking-calendar');
 				}
 			} else {
-				$error_msg = "You can't delete form which in use";
+				$error_msg = __('Items that are used in a calendar can not be deleted.', 'booking-calendar');
 				$delete = false;
 			}
 		}

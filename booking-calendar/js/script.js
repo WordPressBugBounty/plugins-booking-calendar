@@ -12,7 +12,7 @@ function calendar_animat(animation, element_id){
 function calendar_isScrolledIntoView(elem)
 {
     var $elem = jQuery(elem);
-	if($elem.length=0)
+	if($elem.length === 0)
 		return true;
     var $window = jQuery(window);
     var docViewTop = $window.scrollTop();

@@ -19,7 +19,9 @@ class wpdevart_bc_ControllerReservations {
 		if (! self::can_access_requested_reservations($task === 'save' ? 0 : $id)) {
 			wpdevart_bc_Library::deny_access();
 		}
-		if (method_exists($this, $task)) {
+		/* only the tasks of the page: the other methods do not check a nonce */
+		$tasks = array('display_reservations', 'timeline', 'display_month_reservations', 'edit', 'delete', 'add', 'save', 'delete_selected', 'approve_selected', 'canceled_selected', 'reject_selected', 'approve', 'canceled', 'reject', 'mark_read', 'mark_read_selected');
+		if (in_array($task, $tasks, true)) {
 			$this->$task($id);
 		} else {
 			$this->display_reservations();
@@ -28,7 +30,8 @@ class wpdevart_bc_ControllerReservations {
 
 	/* True if the current user may work with the requested calendar, the reservation $res_id and the selected reservations. */
 	public static function can_access_requested_reservations($res_id = 0) {
-		if (! wpdevart_bc_Library::can_edit_item('wpdevart_calendars', wpdevart_bc_Library::get_value('calendar_id', 0), 'calendar_page') || ! wpdevart_bc_Library::can_edit_reservation($res_id)) {
+		$calendar_id = (int) wpdevart_bc_Library::get_value('calendar_id', 0);
+		if (($calendar_id !== 0 && ! wpdevart_bc_Library::can_edit_reservations_of($calendar_id)) || ! wpdevart_bc_Library::can_edit_reservation($res_id)) {
 			return false;
 		}
 		$selected = (isset($_POST['check_for_action']) && is_array($_POST['check_for_action'])) ? array_map('intval', wp_unslash($_POST['check_for_action'])) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- only reads the selected ids to check them; the task itself verifies its nonce.
@@ -44,6 +47,15 @@ class wpdevart_bc_ControllerReservations {
 		$this->view->display_reservations($id, $send_mail);
 	}
 
+	/* all calendars side by side (Extended) */
+	private function timeline() {
+		if (WPDEVART_PRO != 'extended') {
+			$this->display_reservations();
+			return;
+		}
+		$this->view->timeline();
+	}
+
 	private function display_month_reservations() {
 		$this->view->display_month_reservations();
 	}
@@ -56,19 +68,8 @@ class wpdevart_bc_ControllerReservations {
 		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['_wpdevart_bc_nonce'])), 'action_item')) {
 			die('Sorry, your nonce did not verify.');
 		}
-		global $wpdb;
-		$send_mail = array();
-		$res_status = $this->model->get_reservation_row($id);
-		$delete_res = $wpdb->query($wpdb->prepare('DELETE FROM ' . $wpdb->prefix . 'wpdevart_reservations WHERE id=%d', $id));
-		if ($delete_res) {
-			if ($res_status["status"] == "approved") {
-				$this->change_date_avail_count($id, false, $res_status);
-			}
-			if ($res_status["status"] != 'rejected') {
-				$send_mail = $this->send_mail($id, "deleted", $res_status);
-			}
-		}
-		$this->display_reservations(0, $send_mail);
+		$send_mail = wpdevart_bc_Bookings::delete((int) $id);
+		$this->display_reservations(0, $send_mail ? $send_mail : array());
 	}
 
 	private function add() {
@@ -89,19 +90,11 @@ class wpdevart_bc_ControllerReservations {
 		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['_wpdevart_bc_nonce'])), 'action_item')) {
 			die('Sorry, your nonce did not verify.');
 		}
-		global $wpdb;
 		$send_mail = array();
-		$check_for_action = (isset($_POST['check_for_action']) ? array_map('intval', (array) wp_unslash($_POST['check_for_action'])) : '');
-		foreach ($check_for_action as $check) {
-			$res_status = $this->model->get_reservation_row($check);
-			$delete_res = $wpdb->query($wpdb->prepare('DELETE FROM ' . $wpdb->prefix . 'wpdevart_reservations WHERE id=%d', $check));
-			if ($delete_res) {
-				if ($res_status["status"] == "approved") {
-					$this->change_date_avail_count($check, false, $res_status);
-				}
-				if ($res_status["status"] != 'rejected') {
-					$send_mail = $this->send_mail($check, "deleted", $res_status);
-				}
+		foreach (self::selected_ids() as $check) {
+			$sent = wpdevart_bc_Bookings::delete($check);
+			if ($sent) {
+				$send_mail = $sent;
 			}
 		}
 		$this->display_reservations(0, $send_mail);
@@ -111,162 +104,71 @@ class wpdevart_bc_ControllerReservations {
 		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['_wpdevart_bc_nonce'])), 'action_item')) {
 			die('Sorry, your nonce did not verify.');
 		}
-		global $wpdb;
-		$send_mail = array();
-		$check_for_action = (isset($_POST['check_for_action']) ? array_map('intval', (array) wp_unslash($_POST['check_for_action'])) : '');
-		foreach ($check_for_action as $check) {
-			$update_res = $wpdb->update(
-				$wpdb->prefix . 'wpdevart_reservations',
-				array(
-					'status' => "approved",
-					'is_new' => 0
-				),
-				array('id' => $check),
-				array('%s', '%d'),
-				array('%d')
-			);
-			if ($update_res) {
-				$this->change_date_avail_count($check, true);
-				$send_mail = $this->send_mail($check, "approved");
-			}
-		}
-
-		$this->display_reservations(0, $send_mail);
+		$this->change_status_selected("approved");
 	}
 
 	private function canceled_selected() {
 		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['_wpdevart_bc_nonce'])), 'action_item')) {
 			die('Sorry, your nonce did not verify.');
 		}
-		global $wpdb;
-		$send_mail = array();
-		$check_for_action = (isset($_POST['check_for_action']) ? array_map('intval', (array) wp_unslash($_POST['check_for_action'])) : '');
-		foreach ($check_for_action as $check) {
-			$res_status = $this->model->get_reservation_row($check);
-			$update_res = $wpdb->update(
-				$wpdb->prefix . 'wpdevart_reservations',
-				array(
-					'status' => "canceled",
-					'is_new' => 0
-				),
-				array('id' => $check),
-				array('%s', '%d'),
-				array('%d')
-			);
-			if ($update_res) {
-				if ($res_status["status"] == "approved") {
-					$this->change_date_avail_count($check, false);
-				}
-				$send_mail = $this->send_mail($check, "canceled");
-			}
-		}
-		$this->display_reservations(0, $send_mail);
+		$this->change_status_selected("canceled");
 	}
 
 	private function reject_selected() {
 		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['_wpdevart_bc_nonce'])), 'action_item')) {
 			die('Sorry, your nonce did not verify.');
 		}
-		global $wpdb;
-		$send_mail = array();
-		$check_for_action = (isset($_POST['check_for_action']) ? array_map('intval', (array) wp_unslash($_POST['check_for_action'])) : '');
-		foreach ($check_for_action as $check) {
-			$res_status = $this->model->get_reservation_row($check);
-			$update_res = $wpdb->update(
-				$wpdb->prefix . 'wpdevart_reservations',
-				array(
-					'status' => "rejected",
-					'is_new' => 0
-				),
-				array('id' => $check),
-				array('%s', '%d'),
-				array('%d')
-			);
-			if ($update_res) {
-				if ($res_status["status"] == "approved") {
-					$this->change_date_avail_count($check, false);
-				}
-				$send_mail = $this->send_mail($check, "rejected");
-			}
-		}
-		$this->display_reservations(0, $send_mail);
+		$this->change_status_selected("rejected");
 	}
-
 
 	private function approve($id) {
 		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['_wpdevart_bc_nonce'])), 'action_item')) {
 			die('Sorry, your nonce did not verify.');
 		}
-		global $wpdb;
-		$send_mail = array();
-		$update_res = $wpdb->update(
-			$wpdb->prefix . 'wpdevart_reservations',
-			array(
-				'status' => "approved",
-				'is_new' => 0
-			),
-			array('id' => (int) $id),
-			array('%s', '%d'),
-			array('%d')
-		);
-		if ($update_res) {
-			$this->change_date_avail_count($id, true);
-			$send_mail = $this->send_mail($id, "approved");
-		}
-
-		$this->display_reservations(0, $send_mail);
+		$this->display_reservations(0, $this->change_status($id, "approved"));
 	}
 
 	private function canceled($id) {
 		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['_wpdevart_bc_nonce'])), 'action_item')) {
 			die('Sorry, your nonce did not verify.');
 		}
-		global $wpdb;
-		$send_mail = array();
-		$res_status = $this->model->get_reservation_row($id);
-		$update_res = $wpdb->update(
-			$wpdb->prefix . 'wpdevart_reservations',
-			array(
-				'status' => "canceled",
-				'is_new' => 0
-			),
-			array('id' => (int) $id),
-			array('%s', '%d'),
-			array('%d')
-		);
-		if ($update_res) {
-			if ($res_status["status"] == "approved") {
-				$this->change_date_avail_count($id, false);
-			}
-			$send_mail = $this->send_mail($id, "canceled");
-		}
-		$this->display_reservations(0, $send_mail);
+		$this->display_reservations(0, $this->change_status($id, "canceled"));
 	}
+
 	private function reject($id) {
 		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['_wpdevart_bc_nonce'])), 'action_item')) {
 			die('Sorry, your nonce did not verify.');
 		}
-		global $wpdb;
-		$send_mail =  array();
-		$res_status = $this->model->get_reservation_row($id);
-		$update_res = $wpdb->update(
-			$wpdb->prefix . 'wpdevart_reservations',
-			array(
-				'status' => "rejected",
-				'is_new' => 0
-			),
-			array('id' => (int) $id),
-			array('%s', '%d'),
-			array('%d')
-		);
-		if ($update_res) {
-			if ($res_status["status"] == "approved") {
-				$this->change_date_avail_count($id, false);
+		$this->display_reservations(0, $this->change_status($id, "rejected"));
+	}
+
+	/* The reservations selected in the list; the nonce is checked by the calling task. */
+	private static function selected_ids() {
+		return (isset($_POST['check_for_action']) && is_array($_POST['check_for_action'])) ? array_map('intval', wp_unslash($_POST['check_for_action'])) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- every task that uses it verifies its nonce first.
+	}
+
+	private function change_status_selected($status) {
+		$send_mail = array();
+		foreach (self::selected_ids() as $check) {
+			$sent = $this->change_status($check, $status);
+			if ($sent) {
+				$send_mail = $sent;
 			}
-			$send_mail = $this->send_mail($id, "rejected");
 		}
 		$this->display_reservations(0, $send_mail);
 	}
+
+	/* Sets the status of a reservation. If it already has this status, it is only marked as read. */
+	private function change_status($id, $status) {
+		global $wpdb;
+		$sent = wpdevart_bc_Bookings::set_status((int) $id, $status);
+		if ($sent === false) {
+			$wpdb->update($wpdb->prefix . 'wpdevart_reservations', array('is_new' => 0), array('id' => (int) $id), array('%d'), array('%d'));
+			return array();
+		}
+		return $sent;
+	}
+
 	private function mark_read($id) {
 		if (! isset($_POST['_wpdevart_bc_nonce']) || ! wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['_wpdevart_bc_nonce'])), 'action_item')) {
 			die('Sorry, your nonce did not verify.');
@@ -286,12 +188,22 @@ class wpdevart_bc_ControllerReservations {
 			die('Sorry, your nonce did not verify.');
 		}
 		global $wpdb;
-		if (isset($_POST['check_for_action'])) {
-			$check_for_action = (isset($_POST['check_for_action']) ? array_map('intval', (array) wp_unslash($_POST['check_for_action'])) : '');
+		$check_for_action = self::selected_ids();
+		if (count($check_for_action)) {
 			$update_res = $wpdb->query($wpdb->prepare('UPDATE ' . $wpdb->prefix . 'wpdevart_reservations SET is_new=0 WHERE id IN (' . implode(',', array_fill(0, count($check_for_action), '%d')) . ')', $check_for_action));
 		}
 		$this->display_reservations(0, array());
 	}
+
+	/* One line of the export. fputcsv() does not double a quote after a backslash, so a text could leave its cell; a spreadsheet knows only doubled quotes. */
+	private static function csv_line($values) {
+		$cells = array();
+		foreach ($values as $value) {
+			$cells[] = preg_match('/[",\\\\\s]/', $value) ? '"' . str_replace('"', '""', $value) . '"' : $value;
+		}
+		return implode(',', $cells) . "\n";
+	}
+
 	public function export_as_csv() {
 		global $wpdb;
 		if (! self::can_access_requested_reservations()) {
@@ -308,13 +220,27 @@ class wpdevart_bc_ControllerReservations {
 		$currency = (is_array($theme_value) && isset($theme_value['currency'])) ? $theme_value['currency'] : 'USD';
 		$currency = wpdevart_bc_get_currency($currency);
 
-		if (!empty($reservations)) {
-			$title = $this->model->get_calendar_title();
-			$reservations = $this->model->get_form_data_new($reservations, $form_info);
-			$reservations = $this->model->get_extra_data_new($reservations, $extra_info, $currency);
-
-			$form_lables = $this->model->get_labels($form_info);
-			$extra_lables = $this->model->get_labels($extra_info);
+		if (is_array($reservations)) {
+			$title = $calendar_id ? (string) $this->model->get_calendar_title() : 'reservations';
+			if ($calendar_id && $form_info) {
+				$form_lables = $this->model->get_labels($form_info);
+				$reservations = $this->model->get_form_data_new($reservations, $form_info);
+			} else {
+				/* all calendars: every calendar has its own form, so its fields are written as text into one column */
+				$form_lables = array("form" => "Form");
+				foreach ($reservations as $index => $reservation) {
+					$reservations[$index]["form"] = $this->model->form_as_text($reservation["form"], $reservation["calendar_id"]);
+				}
+			}
+			if ($calendar_id && $extra_info) {
+				$extra_lables = $this->model->get_labels($extra_info);
+				$reservations = $this->model->get_extra_data_new($reservations, $extra_info, $currency);
+			} else {
+				$extra_lables = array("extras" => "Extras");
+				foreach ($reservations as $index => $reservation) {
+					$reservations[$index]["extras"] = $this->model->extras_as_text($reservation);
+				}
+			}
 			$col_names = array_merge(array(
 				"id" => "ID",
 				"calendar_id" => "Calendar ID",
@@ -337,182 +263,33 @@ class wpdevart_bc_ControllerReservations {
 			$output = fopen('php://temp', 'w+'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- in-memory php://temp stream for fputcsv(), no file is written to disk (WP_Filesystem has no stream API).
 
 			foreach ($col_names as $i => $name) {
-				$col_names[$i] = ltrim($name, '=+-@');
+				$col_names[$i] = ltrim((string) $name, '=+-@');
 			}
-			fputcsv($output, $col_names, ",");
+			fwrite($output, self::csv_line($col_names)); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- in-memory php://temp stream, see above.
 
-			foreach ($reservations as $index => $record) {
-				foreach ($record as $i => $rec) {
-					$record[$i] = ltrim($rec, '=+-@');
+			foreach ($reservations as $record) {
+				/* every value goes under its own column name; a text can not start like a spreadsheet formula, a number keeps its sign */
+				$line = array();
+				foreach ($col_names as $i => $name) {
+					$value = isset($record[$i]) ? (string) $record[$i] : '';
+					/* a phone number like "+374 10 123456" keeps its plus sign, a spreadsheet can not count with it */
+					$value = is_numeric($value) || preg_match('/^\+\d[\d ().]*$/', $value) ? $value : ltrim($value, "=+-@\t\r");
+					/* in many countries a spreadsheet starts a new cell at every ";", also inside a text */
+					$line[] = preg_replace('/([;\t\r\n]\s*)([=+\-@])/', "$1'$2", $value);
 				}
-				fputcsv($output, $record, ",");
+				fwrite($output, self::csv_line($line)); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- in-memory php://temp stream, see above.
 			}
 
 			rewind($output);
 			$txtfilecontent = stream_get_contents($output);
 			fclose($output); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- closes the in-memory php://temp stream opened above.
 			$filename = str_replace(array('"', "\r", "\n", '/', chr(92)), '', $title) . "_" . gmdate('Ymd') . ".csv";
-			header('Content-Encoding: UTF-8');
-			header('content-type: application/csv; charset=UTF-8');
+			header('Content-Type: text/csv; charset=UTF-8');
 			header("Content-Disposition: attachment; filename=\"$filename\"");
 			echo "\xEF\xBB\xBF";
-			echo $txtfilecontent; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- body of a CSV file download (Content-Disposition: attachment), not HTML; built with fputcsv() above with formula prefixes stripped, HTML escaping would corrupt the data.
+			echo $txtfilecontent; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- body of a CSV file download (Content-Disposition: attachment), not HTML; built with csv_line() above with formula prefixes stripped, HTML escaping would corrupt the data.
 		}
 	}
 
-	public function change_date_avail_count($id, $approve, $reserv_info_del = "") {
-		global $wpdb;
-		$theme_rows = $this->model->get_theme_rows();
-		if ($reserv_info_del == "") {
-			$reserv_info = $this->model->get_reservation_row($id);
-		} else {
-			$reserv_info = $reserv_info_del;
-		}
-		$cal_id = $reserv_info["calendar_id"];
-		if (isset($reserv_info["count_item"])) {
-			$count_item = $reserv_info["count_item"];
-		} else {
-			$count_item = 1;
-		}
-		if ($reserv_info["single_day"] == "") {
-			$start_date = $reserv_info["check_in"];
-			$date_diff = abs($this->get_date_diff($reserv_info["check_in"], $reserv_info["check_out"]));
-			for ($i = 0; $i <= $date_diff; $i++) {
-				if (isset($theme_rows["price_for_night"]) && $theme_rows["price_for_night"] == "on"  && $i == $date_diff) {
-					continue;
-				}
-				$day = gmdate('Y-m-d', strtotime($start_date . " +" . $i . " day"));
-				$unique_id = $cal_id . "_" . $day;
-				$day_data = json_decode($this->model->get_date_data($unique_id), true);
-				if ($approve === true) {
-					$day_data["available"] = $day_data["available"] - $count_item;
-					if ($day_data["available"] == 0) {
-						$day_data["status"] = "booked";
-					}
-				} else {
-					$day_data["available"] = $day_data["available"] + $count_item;
-					$day_data["status"] = "available";
-				}
-				$day_info_jsone = json_encode($day_data);
-				$update_in_db = $wpdb->update(
-					$wpdb->prefix . 'wpdevart_dates',
-					array(
-						'calendar_id' => $cal_id,
-						'day' => $day,
-						'data' => $day_info_jsone,
-					),
-					array('unique_id' => $unique_id),
-					array('%d', '%s', '%s'),
-					array('%s')
-				);
-			}
-		} else {
-			$unique_id = $cal_id . "_" . $reserv_info["single_day"];
-			$day_data = json_decode($this->model->get_date_data($unique_id), true);
-			if ($approve === true) {
-				if ($reserv_info["end_hour"] == "" && $reserv_info["start_hour"] == "") {
-					$day_data["available"] = $day_data["available"] - $count_item;
-				} else {
-					if (isset($day_data["hours"])) {
-						if ($reserv_info["end_hour"] == "") {
-							$day_data["hours"][$reserv_info["start_hour"]]["available"] =  $day_data["hours"][$reserv_info["start_hour"]]["available"] - $count_item;
-							if ($day_data["hours"][$reserv_info["start_hour"]]["available"] == 0) {
-								$day_data["hours"][$reserv_info["start_hour"]]["status"] = "booked";
-							}
-							$count = 1;
-						} else {
-							/*multihour here*/
-							if (count($day_data["hours"])) {
-								$start = 0;
-								$count = 0;
-								foreach ($day_data["hours"] as $key => $hour) {
-									if ($key == $reserv_info["start_hour"]) {
-										$start = 1;
-									}
-									if ($start == 1) {
-										$day_data["hours"][$key]["available"] =  $day_data["hours"][$key]["available"] - $count_item;
-										$count += 1;
-									}
-									if ($key == $reserv_info["end_hour"]) {
-										$start = 0;
-									}
-									if ($day_data["hours"][$key]["available"] == 0) {
-										$day_data["hours"][$key]["status"] = "booked";
-									}
-								}
-							}
-						}
-						$day_data["available"] = $day_data["available"] - ($count_item * $count);
-					}
-				}
-				if ($day_data["available"] == 0) {
-					$day_data["status"] = "booked";
-				}
-			} else {
-				if ($reserv_info["end_hour"] == "" && $reserv_info["start_hour"] == "") {
-					$day_data["available"] = $day_data["available"] + $count_item;
-				} else {
-					if ($reserv_info["end_hour"] == "") {
-						$day_data["hours"][$reserv_info["start_hour"]]["available"] =  $day_data["hours"][$reserv_info["start_hour"]]["available"] + $count_item;
-						$day_data["hours"][$reserv_info["start_hour"]]["status"] = "available";
-						$count = 1;
-					} else {
-						/*multihour here*/
-						if (count($day_data["hours"])) {
-							$start = 0;
-							$count = 0;
-							foreach ($day_data["hours"] as $key => $hour) {
-								if ($key == $reserv_info["start_hour"]) {
-									$start = 1;
-								}
-								if ($start == 1) {
-									$day_data["hours"][$key]["available"] =  $day_data["hours"][$key]["available"] + $count_item;
-									$count += 1;
-									if ($day_data["hours"][$key]["available"] != 0) {
-										$day_data["hours"][$key]["status"] = "available";
-									}
-								}
-								if ($key == $reserv_info["end_hour"]) {
-									$start = 0;
-								}
-							}
-						}
-					}
-					$day_data["available"] = $day_data["available"] + ($count_item * $count);
-				}
-				$day_data["status"] = "available";
-			}
-			$day_info_jsone = json_encode($day_data);
-			$update_in_db = $wpdb->update(
-				$wpdb->prefix . 'wpdevart_dates',
-				array(
-					'calendar_id' => $cal_id,
-					'day' => $reserv_info["single_day"],
-					'data' => $day_info_jsone,
-				),
-				array('unique_id' => $unique_id),
-				array('%d', '%s', '%s'),
-				array('%s')
-			);
-		}
-	}
 
-	private function send_mail($res_id, $type, $reserv_info_del = "") {
-		if ($reserv_info_del == "") {
-			$data = $this->model->get_reservation_row($res_id);
-		} else {
-			$data = $reserv_info_del;
-		}
-		$theme_rows = $this->model->get_theme_rows($data["calendar_id"]);
-		$lib = new wpdevart_bc_Library();
-		return $lib->send_mail($data, 'reservation', $theme_rows, $type);
-	}
-
-
-	private function get_date_diff($date1, $date2) {
-		$start = strtotime($date1);
-		$end = strtotime($date2);
-		$datediff = $start - $end;
-		return floor($datediff / (60 * 60 * 24));
-	}
 }

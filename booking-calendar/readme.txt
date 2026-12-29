@@ -3,8 +3,9 @@ Contributors: wpdevart
 Donate link: https://wpdevart.com/wordpress-booking-calendar-plugin/
 Tags: Booking, booking system, appointment booking, Booking calendar, reservation calendar
 Requires at least: 4.7
+Requires PHP: 5.6
 Tested up to: 7.2
-Stable tag: 3.3.05
+Stable tag: 3.4.1
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -48,6 +49,11 @@ Our plugin have a lot of great features that you will like. Below we described s
 *   **Ability to change the currency and default texts**
 *   **Ability to Enable/Disable Terms & Conditions**
 *   **Ability to show day info on hover for widget**
+*   **Modern design "Light" for the calendar and the booking form**
+*   **Booking Calendar block for the block editor**
+*   **+ and − buttons as an option for the number of items and for the Extras**
+*   **E-mail log and test e-mail**
+*   **Hooks for developers**
 *   **Uses CSS3**
 *   **User friendly back-end**
 *   **Tested on popular WordPress themes**
@@ -67,6 +73,7 @@ You can upgrade the free version to [Pro version](https://wpdevart.com/wordpress
 *   **Ability to redirect visitor to a new page after submission**
 *   **Ability to add Information for users and administrators**
 *   **Ability to set Maximum width**
+*   **Own colors for the design "Light"**
 *   **Ability to change font size, font weight and font style of elements**
 *   **Ability to set Info Border radius, default Year and Month, background color, all fields background colors, text colors**
 
@@ -81,7 +88,17 @@ You can upgrade the free version to [Pro version](https://wpdevart.com/wordpress
 *   **Ability to edit Reservations from admin panel**
 *   **Payment System**
 *   **Pay in cash functionality**
-*   **Integrated with PayPal**
+*   **Integrated with PayPal Checkout and Stripe (cards, Apple Pay, Google Pay)**
+*   **Bank transfer**
+*   **Deposits: visitors pay a part now and the rest later**
+*   **Refunds from the admin panel**
+*   **Calendar sync (iCal) with Airbnb, Booking.com, VRBO, Google Calendar and others**
+*   **Private booking page and "My bookings" page for visitors**
+*   **Cancellation by visitors with your own refund rules**
+*   **Four more designs, colors of your site, stay picker and live preview**
+*   **Price by number of people**
+*   **Extras as checkboxes**
+*   **Timeline of all calendars**
 
 
 **If you have any type of question occuring our plugin contact us at our plugin [SUPPORT FORUM](https://wordpress.org/support/plugin/booking-calendar).**
@@ -91,6 +108,7 @@ You can also use our plugin for cottages, hotel rooms, houses, villas, apartment
 
 ### Our Plugins
 
+[WooCommerce Payment Plans Plugin](https://wordpress.org/plugins/wpdevart-deposits-payment-plans-for-woocommerce/)
 [WooCommerce Request a Quote Plugin](https://wordpress.org/plugins/wpdevart-request-a-quote-quote-to-order-for-woocommerce/)
 [WooCommerce Estimated Delivery Date Plugin](https://wordpress.org/plugins/wpdevart-estimated-delivery-date-for-woocommerce/)
 [WooCommerce Pre-Orders Plugin](https://wordpress.org/plugins/wpdevart-pre-orders-for-woocommerce/)
@@ -186,7 +204,7 @@ If after that you still have any issue with notifications, then contact us and w
 
 = What payment methods the plugin support =
 
-Our plugin supports PayPal payments, that's mean users can also use their credit cards when they pay via PayPal.  
+The Extended version supports PayPal Checkout and Stripe (credit cards, Apple Pay, Google Pay and other methods), bank transfer and pay in cash. 
 
 = What files I need to upload for installing the plugin =
 
@@ -212,6 +230,26 @@ Visitors can open the months from 12 months before the first date you set (or to
 `add_filter( 'wpdevart_booking_calendar_month_range', function( $range, $calendar_id ) { $range['max'] = '2030-12'; return $range; }, 10, 2 );`
 
 $range has the keys 'min' and 'max' in the format YYYY-MM. Return false to remove the limit.
+
+= How can I add the calendar to a page? =
+
+Add the block "Booking Calendar" in the block editor and select your calendar. In other editors use the shortcode of the calendar from the Calendars page.
+
+= How can I change the design of the calendar? =
+
+Open Booking - Themes, edit the theme of your calendar and open the tab "Design". "Classic" is the look of the older versions. After an update your calendars keep their look until you select another design. If the theme has "Custom css" that was written for the old look, it is switched off for the new design (it is not deleted). You can switch it on in the same tab with "Use my custom css with this design".
+
+= How can I show + and − buttons for the number of people? =
+
+Open Booking - Themes, edit the theme of your calendar and change "Item count field" in the General tab. For the Extras you can select it for every field on the Extras page.
+
+= Are there hooks for developers? =
+
+Yes. The actions wpdevart_booking_created, wpdevart_booking_updated, wpdevart_booking_approved, wpdevart_booking_canceled, wpdevart_booking_rejected, wpdevart_booking_status_changed and wpdevart_booking_deleted get the ID of the booking and the booking as an array. The filter wpdevart_booking_mail can change or stop an e-mail before it is sent, and wpdevart_booking_mail_shortcodes can add shortcodes to the e-mails.
+
+= Where can I see if an e-mail was sent? =
+
+Open Booking - E-mail log. The page lists the e-mails of the last 30 days with the result and the error of the mail server. You can also send a test e-mail there.
 
 == Screenshots ==
 
@@ -1302,6 +1340,58 @@ $range has the keys 'min' and 'max' in the format YYYY-MM. Return false to remov
 
 * A featured plugin has been replaced.
 
+= 3.4.0 =
+
+*  New: design "Light" for the calendar and the booking form (Themes > Design). Existing calendars keep their look.
+*  New: block "Booking Calendar" for the block editor. Shortcodes still work.
+*  New: + and − buttons as an option for the number of items and for the extras. The drop down list stays the default.
+*  New: page "E-mail log" shows the e-mails sent by the plugin and the errors of the mail server. You can also send a test e-mail.
+*  New: the form on the Calendars page opens with the saved values of the chosen days. You change only what you want, everything else stays as it is.
+*  New: hooks for developers, for example when a booking is created, approved or canceled.
+*  Fixed: two arrows in the select fields of the admin pages, and other styling errors on the admin pages and on phones.
+*  Fixed: the "Send" button could stay blocked after an error or on a cached page. The visitor now sees a message and keeps the entered data.
+*  Fixed: a double click could send a booking twice.
+*  Fixed: the setting "Enable number of night" (Themes) had no effect in the booking form.
+*  Fixed: e-mail addresses with a plus sign were refused.
+*  Fixed: the personal data export and erase tools could match similar e-mail addresses of other visitors.
+*  Fixed: when a booking was edited in the admin, its price could change although the days and extras were the same.
+*  Fixed: the last free place could be booked twice when two visitors sent the form in the same moment (instant approval).
+*  Fixed: prices from 10,000 were shown without the last digits.
+*  Fixed: the link to an uploaded file on the Reservations page did not open.
+*  Fixed: when a visitor's personal data is erased, the days of the deleted bookings are free again.
+*  Fixed: after saving, the Calendars page showed 1 available place and an empty price again, and the next "Apply" could reset the days and the hours.
+*  Fixed: prices typed with a comma, for example "12,50", were counted without the cents.
+*  Fixed: hours with a long name, with an apostrophe or quotes, or with a name that is no time ("Morning") could not be booked.
+*  Fixed: "today" and the past hours now follow the time zone of the site.
+*  Fixed: two calendars on one page could count the price with the days of the other calendar.
+*  Fixed: the price was wrong if the month was changed after the hours were chosen.
+*  Fixed: the translations that come with the plugin were not loaded since WordPress 6.8. The dates in the e-mails are translated too.
+*  Fixed: when a booking was edited in the admin, its uploaded file, addresses and language could get lost. An approved booking can now be made longer.
+*  Fixed: a booking could not be edited in the admin after the prices of the calendar were changed.
+*  Fixed: the search on the Reservations page did not find names with letters like "ü" or Cyrillic letters.
+*  Fixed: names with quotes got more backslashes every time they were saved.
+*  Fixed: an administrator could not open a page of the plugin that was given to another role.
+*  Fixed: the last page in the menu of the plugin could not be opened by users who are not administrators.
+*  Fixed: on PHP 8 an error page was shown when a reservation of a deleted calendar was approved, rejected, canceled or deleted.
+*  Fixed: long messages of visitors keep their line breaks, and prices in the e-mails are rounded to two decimals.
+*  Changed: on phones the fields of the booking form have the full width, and narrow calendars show short names of the week days.
+*  Changed: the pages Global Settings and E-mail log are for administrators, unless another role is chosen on the User Permissions page.
+*  Security: a booking request with a date far in the past could keep the server busy for a long time and make the whole site slow or unavailable (denial of service). The dates of a request are now checked before the days are counted. Thanks to Kanokwut Thanadkarn (Patchstack) for responsibly reporting this issue.
+*  Security: the server now accepts only the date fields that belong to the calendar (a stay, one day or hours) and always saves the price it has counted itself. Before, a changed request could book a long stay for the price of one day or an hour without a price.
+*  Security: a changed request can no longer book a stay over days that are not open in the calendar, get around the minimum number of days or hours, or leave out an extra with a price.
+*  Security: users who may only work with their own calendars can no longer open or change the reservations and days of other calendars with a changed request. The reservations of a deleted calendar are only open for administrators and for users who may edit the reservations of other users.
+*  Security: the label of a form field is always shown as text in the form editor, and the CSV export keeps every text in its own cell.
+*  Please note: if your site uses a page cache, clear it after the update.
+
+= 3.4.1 =
+
+*  Fixed: since version 3.4.0 calendars with hours opened slowly on sites with many saved days. On such sites the calendars, and the admin pages to edit a calendar or to add a booking, now open faster than in the older versions.
+*  Fixed: when a theme with "Custom css" was changed to the design "Light", css that was written for the old look could make texts unreadable, for example a white title on a white background. This css is now switched off for the new design. It is not deleted, and you can switch it on again (Themes > Design). Themes that already use the design keep their css and show a note.
+*  Fixed: in narrow columns the design "Light" could cut long texts and names of the week days, or show the price and its currency in two lines.
+*  Fixed: on phones some WordPress themes split the word "available" in the middle.
+*  Fixed: the "Upgrade" links now open the secure address (https).
+*  Changed: new list and new pictures on the Featured themes page.
+
 == Step by step guide ==
 
 ### Calendars Page
@@ -1312,6 +1402,7 @@ Type the name. Then choose Theme,Form and Extra.
 
 Then select the date(click on the start date, then click on the end date, if you need to select days from next months as well, then click on start date and change month from top and then select the end date)
 After you selected date you will see this options
+If the days already have values, you see them there. When the values are different, every day keeps its own value until you type a new one.
 
 *   Set days availability - Set days status using this option(Available, Booked, Unavailable).
 *   Number Available - Set the number for available things(rooms, place or anything that users should book) in a day.
